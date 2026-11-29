@@ -9,6 +9,7 @@ from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
 import dance
+from joydance import app_keys
 from joydance.config_handler import PAIRING_RULES, ConfigHandler
 
 
@@ -20,7 +21,7 @@ class SavedConnectionsApiTests(unittest.IsolatedAsyncioTestCase):
         with patch("joydance.config_handler.get_host_ip", return_value="192.168.1.2"):
             self.config = ConfigHandler(self.path)
         self.app = web.Application()
-        self.app.update({"config_handler": self.config, "websockets": set()})
+        self.app.update({app_keys.CONFIG_HANDLER: self.config, app_keys.WEBSOCKETS: set()})
         self.app.router.add_get("/", dance.html_handler)
         self.app.router.add_get("/connections", dance.connections_handler)
         self.app.router.add_post("/connections", dance.connections_handler)

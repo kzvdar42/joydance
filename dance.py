@@ -21,6 +21,7 @@ if __name__ == "__main__":
 import aiohttp
 from aiohttp import WSMsgType, web
 
+from joydance import app_keys
 from joydance.config_handler import PAIRING_RULES, ConfigHandler, get_config_paths, normalize_pairing_code
 from joydance.constants import (
     WsCommand,
@@ -59,61 +60,61 @@ PC_RECONNECT_TIMEOUT = 30
 PC_CONNECTION_CHECK_INTERVAL = 0.25
 
 
-async def update_controllers_info(app):
+async def update_controllers_info(app: web.Application):
     await update_controllers_list(
-        app["controllers"], get_controller_settings=app["config_handler"].get_controller_settings,
+        app[app_keys.CONTROLLERS], get_controller_settings=app[app_keys.CONFIG_HANDLER].get_controller_settings,
     )
     controllers_info = []
-    for controller in tuple(app["controllers"].values()):
+    for controller in tuple(app[app_keys.CONTROLLERS].values()):
         serial = controller.serial
         try:
-            if serial not in app["joydance_connections"]:
+            if serial not in app[app_keys.GAME_CONNECTIONS]:
                 # Add base info fields for controllers that are not connected yet
                 controller_info = BASE_CONTROLLER_STATE_INFO.copy()
                 controller_info.update(await controller.get_state())
             else:
-                controller_info = await app["joydance_connections"][serial].get_state()
+                controller_info = await app[app_keys.GAME_CONNECTIONS][serial].get_state()
 
-            if app["controllers"].get(serial) is controller:
-                app["controllers_info"][serial].update(controller_info)
+            if app[app_keys.CONTROLLERS].get(serial) is controller:
+                app[app_keys.CONTROLLERS_INFO][serial].update(controller_info)
                 controllers_info.append((controller, controller_info))
         except Exception as e:
             logger.error("Error initializing %s %s: %s", type(controller).__name__, controller.serial, e, exc_info=True)
             continue
 
     current = [(controller, info) for controller, info in controllers_info
-               if app["controllers"].get(controller.serial) is controller]
+               if app[app_keys.CONTROLLERS].get(controller.serial) is controller]
     guest_states = jdnow_web.guest_states(app, [info["serial"] for _, info in current])
     for controller, info in current:
         serial = info["serial"]
         info["pc_reconnecting"] = not controller.is_connected()
         info.update(guest_states[serial])
-        app["controllers_info"][serial].update(guest_states[serial], pc_reconnecting=info["pc_reconnecting"])
+        app[app_keys.CONTROLLERS_INFO][serial].update(guest_states[serial], pc_reconnecting=info["pc_reconnecting"])
     return sorted((info for _, info in current), key=lambda x: (x["name"], x["color"], x["serial"]))
 
 
-async def connect_controller(app, ws, data) -> None:
-    scoring_workers = app.get("jdnow_scoring_workers")
+async def connect_controller(app: web.Application, ws, data) -> None:
+    scoring_workers = app.get(app_keys.JDNOW_SCORING_WORKERS)
 
     def save_jdnow_guest(player_id, name):
-        if app["joydance_connections"].get(serial) is game_connection:
+        if app[app_keys.GAME_CONNECTIONS].get(serial) is game_connection:
             jdnow_web.require_available_guest(app, serial, player_id)
             config_handler.save_jdnow_player_id(serial, player_id, name)
 
     async def on_joydance_state_changed(serial, update_dict):
         try:
-            if app["joydance_connections"].get(serial) is not game_connection:
+            if app[app_keys.GAME_CONNECTIONS].get(serial) is not game_connection:
                 return
-            app["controllers_info"][serial].update(update_dict)
+            app[app_keys.CONTROLLERS_INFO][serial].update(update_dict)
             state = update_dict.get("state")
             if is_jdnow:
                 if scoring_workers is not None and state == PairingState.CONNECTED.value:
-                    scoring_workers.prepare(sum(game.is_connected for game in app["joydance_connections"].values()
+                    scoring_workers.prepare(sum(game.is_connected for game in app[app_keys.GAME_CONNECTIONS].values()
                                                 if isinstance(game, JustDanceGameNow)))
                 await jdnow_web.broadcast_guest_changes(app, ws_broadcast_response, excluding=serial)
-            if app["joydance_connections"].get(serial) is not game_connection:
+            if app[app_keys.GAME_CONNECTIONS].get(serial) is not game_connection:
                 return
-            await ws_broadcast_response(app, WsCommand.UPDATE_CONTROLLER_STATE, app["controllers_info"][serial])
+            await ws_broadcast_response(app, WsCommand.UPDATE_CONTROLLER_STATE, app[app_keys.CONTROLLERS_INFO][serial])
             if state is not None and (state == PairingState.DISCONNECTED.value or state >= PairingState.ERROR_CONTROLLER.value):
                 await ws_broadcast_response(app, WsCommand.HIDE_SEARCH, {"serial": serial})
         except Exception as e:
@@ -138,7 +139,7 @@ async def connect_controller(app, ws, data) -> None:
         logger.debug("connect_controller: %s", data)
 
         serial = data["controller_serial"]
-        controller = app["controllers"][serial]
+        controller = app[app_keys.CONTROLLERS][serial]
 
         pairing_method = data["pairing_method"]
         is_jdnow = pairing_method == PairingMethod.JDNOW
@@ -154,15 +155,15 @@ async def connect_controller(app, ws, data) -> None:
                 raise ValueError("Discovered address does not match the console IP.")
             console_options["console_url"] = console_url
 
-        config_handler = app["config_handler"]
+        config_handler = app[app_keys.CONFIG_HANDLER]
         is_valid, error_msg = config_handler.validate_config_with_error(data)
         if not is_valid:
             logger.error("Configuration validation failed: %s", error_msg)
             raise ValueError(f"Configuration validation failed: {error_msg}")
         pairing_code = normalize_pairing_code(pairing_code, pairing_method)
         uses_pairing_code = PAIRING_RULES["methods"][pairing_method]["code"] is not None
-        async with app["joydance_connection_locks"][serial]:
-            if app["controllers"].get(serial) is not controller:
+        async with app[app_keys.CONNECTION_LOCKS][serial]:
+            if app[app_keys.CONTROLLERS].get(serial) is not controller:
                 raise ValueError("Controller was removed.")
             if is_jdnow:
                 player_id = config_handler.get_jdnow_player_id(serial, data.get("jdnow_guest"))
@@ -170,7 +171,7 @@ async def connect_controller(app, ws, data) -> None:
                 console_options["player_id"] = player_id
                 console_options["on_guest"] = save_jdnow_guest
                 console_options["scoring_workers"] = scoring_workers
-                console_options["assets"] = app.get("jdnow_assets")
+                console_options["assets"] = app.get(app_keys.JDNOW_ASSETS)
 
             game_connection = create_game(
                 controller=controller,
@@ -184,11 +185,11 @@ async def connect_controller(app, ws, data) -> None:
             )
             logger.debug("%s: connect_controller - created %s instance", serial, type(game_connection).__name__)
 
-            previous_connection = app["joydance_connections"].get(serial)
+            previous_connection = app[app_keys.GAME_CONNECTIONS].get(serial)
             if previous_connection is not None:
                 await previous_connection.disconnect(should_reconnect=False)
 
-            guest_lock = app["jdnow_guest_lock"] if is_jdnow else nullcontext()
+            guest_lock = app[app_keys.JDNOW_GUEST_LOCK] if is_jdnow else nullcontext()
             async with guest_lock:
                 if is_jdnow:
                     jdnow_web.require_available_guest(app, serial, player_id)
@@ -200,13 +201,13 @@ async def connect_controller(app, ws, data) -> None:
                 config["console_ip_addr"] = console_ip_addr
                 config_handler.data = config
 
-                app["controllers_info"].setdefault(serial, {}).update({
+                app[app_keys.CONTROLLERS_INFO].setdefault(serial, {}).update({
                     "pairing_code": pairing_code if uses_pairing_code else "",
                     "supports_song_search": False, "supports_player_rename": False,
                     "song_search_enabled": False, **EMPTY_SONG_SEARCH,
                     "player_color": None, "additional_message": None, "player_rename_feedback": None,
                 })
-                app["joydance_connections"][serial] = game_connection
+                app[app_keys.GAME_CONNECTIONS][serial] = game_connection
 
                 logger.debug("%s: connect_controller - starting pair() task", serial)
                 task = await game_connection.start_pair()
@@ -217,15 +218,15 @@ async def connect_controller(app, ws, data) -> None:
         raise
 
 
-async def disconnect_controller(app, ws, data):
+async def disconnect_controller(app: web.Application, ws, data):
     try:
         logger.debug("disconnect_controller: %s", data)
         serial = data["controller_serial"]
-        async with app["joydance_connection_locks"][serial]:
-            if serial not in app["joydance_connections"]:
+        async with app[app_keys.CONNECTION_LOCKS][serial]:
+            if serial not in app[app_keys.GAME_CONNECTIONS]:
                 logger.warning("Attempted to disconnect unknown controller: %s", serial)
                 return
-            joydance = app["joydance_connections"][serial]
+            joydance = app[app_keys.GAME_CONNECTIONS][serial]
             await joydance.disconnect(should_reconnect=False)
             logger.debug("%s: disconnect_controller - completed successfully", serial)
     except Exception as e:
@@ -233,30 +234,30 @@ async def disconnect_controller(app, ws, data):
         raise
 
 
-async def remove_controller(app, serial, *, expired_controller=None):
+async def remove_controller(app: web.Application, serial, *, expired_controller=None):
     if not isinstance(serial, str):
         raise ValueError("Invalid controller.")
-    if serial not in app["controllers"]:
+    if serial not in app[app_keys.CONTROLLERS]:
         return
-    async with app["joydance_connection_locks"][serial]:
-        controller = app["controllers"].get(serial)
+    async with app[app_keys.CONNECTION_LOCKS][serial]:
+        controller = app[app_keys.CONTROLLERS].get(serial)
         if controller is None or (expired_controller is not None
                                   and (controller is not expired_controller or controller.is_connected())):
             return
         controller.close()
-        game = app["joydance_connections"].pop(serial, None)
+        game = app[app_keys.GAME_CONNECTIONS].pop(serial, None)
         try:
             if game is not None:
                 await game.disconnect(should_reconnect=False)
         finally:
-            del app["controllers"][serial]
-            app["controllers_info"].pop(serial, None)
+            del app[app_keys.CONTROLLERS][serial]
+            app[app_keys.CONTROLLERS_INFO].pop(serial, None)
             await ws_broadcast_response(app, WsCommand.REMOVE_CONTROLLER, {"serial": serial})
             if isinstance(game, JustDanceGameNow):
                 await jdnow_web.broadcast_guest_changes(app, ws_broadcast_response)
 
 
-async def monitor_controller_connections(app):
+async def monitor_controller_connections(app: web.Application):
     loop = asyncio.get_running_loop()
     retry_deadlines = {}
     removals = {}
@@ -270,8 +271,8 @@ async def monitor_controller_connections(app):
             await asyncio.sleep(PC_CONNECTION_CHECK_INTERVAL)
             now = loop.time()
             retrying = {}
-            for serial, controller in tuple(app["controllers"].items()):
-                if app["controllers"].get(serial) is not controller:
+            for serial, controller in tuple(app[app_keys.CONTROLLERS].items()):
+                if app[app_keys.CONTROLLERS].get(serial) is not controller:
                     continue
                 reconnecting = not controller.is_connected()
                 if reconnecting:
@@ -285,7 +286,7 @@ async def monitor_controller_connections(app):
                         continue
                 elif controller in removals:
                     removals[controller].cancel()
-                info = app["controllers_info"].get(serial)
+                info = app[app_keys.CONTROLLERS_INFO].get(serial)
                 # A list refresh updates its own browser before this watcher can notify the others.
                 if info is not None and (controller in retry_deadlines) != reconnecting:
                     info["pc_reconnecting"] = reconnecting
@@ -298,7 +299,7 @@ async def monitor_controller_connections(app):
         await asyncio.gather(*removals.values(), return_exceptions=True)
 
 
-async def controller_connection_monitor(app):
+async def controller_connection_monitor(app: web.Application):
     task = asyncio.create_task(monitor_controller_connections(app))
     task.add_done_callback(handle_task_exception)
     try:
@@ -316,7 +317,7 @@ def _release_version_key(tag):
     return int(major), int(minor), int(patch or 0), ("alpha", "beta", "rc", None).index(stage), int(iteration or 0)
 
 
-async def on_startup(app):
+async def on_startup(app: web.Application):
     # Windows redirects stdout using a legacy encoding that cannot print the banner.
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -332,13 +333,15 @@ Running version {JOYDANCE_VERSION}"""
     )
 
     # Indicate where we read/save configs
-    if app["loaded_cfg_path"]:
-        if app["loaded_cfg_path"] == app["saved_cfg_path"]:
-            print("Loading & saving config to:", app["loaded_cfg_path"])
+    loaded_config_path = app[app_keys.LOADED_CONFIG_PATH]
+    saved_config_path = app[app_keys.SAVED_CONFIG_PATH]
+    if loaded_config_path:
+        if loaded_config_path == saved_config_path:
+            print("Loading & saving config to:", loaded_config_path)
         else:
-            print("Loaded config from:", app["loaded_cfg_path"])
-    if app["saved_cfg_path"] and app["loaded_cfg_path"] != app["saved_cfg_path"]:
-        print("Created new config at:", app["saved_cfg_path"])
+            print("Loaded config from:", loaded_config_path)
+    if saved_config_path and loaded_config_path != saved_config_path:
+        print("Created new config at:", saved_config_path)
 
     # Check for update
     async def get_latest_tag_from_api_and_compare(api_endpoint: str) -> bool:
@@ -378,12 +381,12 @@ Running version {JOYDANCE_VERSION}"""
             )
 
 
-async def on_cleanup(app):
-    await app["jdnow_assets"].close()
+async def on_cleanup(app: web.Application):
+    await app[app_keys.JDNOW_ASSETS].close()
 
 
-async def html_handler(request):
-    config_handler = request.app["config_handler"]
+async def html_handler(request: web.Request):
+    config_handler = request.app[app_keys.CONFIG_HANDLER]
     values = {
         "CONFIG": config_handler.data,
         "CONNECTIONS": config_handler.connections,
@@ -399,9 +402,9 @@ async def html_handler(request):
     return web.Response(text=html, content_type="text/html")
 
 
-async def discovery_handler(request):
+async def discovery_handler(request: web.Request):
     try:
-        consoles = await discover_consoles(request.app["config_handler"].data["host_ip_addr"])
+        consoles = await discover_consoles(request.app[app_keys.CONFIG_HANDLER].data["host_ip_addr"])
         return web.json_response({"consoles": consoles})
     except OSError:
         logger.debug("Local console discovery unavailable", exc_info=True)
@@ -410,8 +413,8 @@ async def discovery_handler(request):
         }, status=503)
 
 
-async def connections_handler(request):
-    config = request.app["config_handler"]
+async def connections_handler(request: web.Request):
+    config = request.app[app_keys.CONFIG_HANDLER]
     try:
         if request.method == "POST":
             if request.content_type != "application/json":
@@ -446,8 +449,8 @@ async def ws_send_response(ws, cmd, data):
         logger.warning("Attempted to send to a closed websocket. CMD: %s", cmd)
 
 
-async def ws_broadcast_response(app, cmd, data):
-    for ws in tuple(app["websockets"]):
+async def ws_broadcast_response(app: web.Application, cmd, data):
+    for ws in tuple(app[app_keys.WEBSOCKETS]):
         if ws.closed:
             continue
         try:
@@ -456,7 +459,7 @@ async def ws_broadcast_response(app, cmd, data):
             logger.exception("Error sending browser update: %s", cmd)
 
 
-async def toggle_rumble(app, ws, data):
+async def toggle_rumble(app: web.Application, ws, data):
     try:
         if not isinstance(data, dict) or type(data.get("enabled")) is not bool:
             raise ValueError("Invalid rumble setting.")
@@ -464,47 +467,47 @@ async def toggle_rumble(app, ws, data):
         enabled = data["enabled"]
         logger.debug("toggle_rumble: serial=%s, enabled=%s", serial, enabled)
 
-        if not isinstance(serial, str) or serial not in app["controllers"]:
+        if not isinstance(serial, str) or serial not in app[app_keys.CONTROLLERS]:
             logger.warning("Attempted to toggle rumble for unknown controller: %s", serial)
             return
 
-        target = app["joydance_connections"].get(serial, app["controllers"][serial])
+        target = app[app_keys.GAME_CONNECTIONS].get(serial, app[app_keys.CONTROLLERS][serial])
         target.set_rumble(enabled)
         # Update the info for UI
-        if serial in app["controllers_info"]:
-            app["controllers_info"][serial]["rumble_enabled"] = enabled
+        if serial in app[app_keys.CONTROLLERS_INFO]:
+            app[app_keys.CONTROLLERS_INFO][serial]["rumble_enabled"] = enabled
             # Send update to client
-            await ws_broadcast_response(app, WsCommand.UPDATE_CONTROLLER_STATE, app["controllers_info"][serial])
+            await ws_broadcast_response(app, WsCommand.UPDATE_CONTROLLER_STATE, app[app_keys.CONTROLLERS_INFO][serial])
         logger.debug("%s: toggle_rumble - completed successfully", serial)
     except Exception as e:
         logger.error("Error in toggle_rumble: %s", e, exc_info=True)
         raise
 
 
-async def save_controller_settings(app, data):
+async def save_controller_settings(app: web.Application, data):
     if not isinstance(data, dict):
         raise ValueError("Invalid controller settings.")
     serial = data.get("controller_serial")
-    if not isinstance(serial, str) or serial not in app["controllers"]:
+    if not isinstance(serial, str) or serial not in app[app_keys.CONTROLLERS]:
         raise ValueError("Unknown controller.")
-    async with app["joydance_connection_locks"][serial]:
-        controller = app["controllers"].get(serial)
+    async with app[app_keys.CONNECTION_LOCKS][serial]:
+        controller = app[app_keys.CONTROLLERS].get(serial)
         if controller is None:
             raise ValueError("Unknown controller.")
         settings = data.get("settings")
-        app["config_handler"].save_controller_settings(serial, settings)
+        app[app_keys.CONFIG_HANDLER].save_controller_settings(serial, settings)
         await controller.apply_motion_settings(**settings)
-        game = app["joydance_connections"].get(serial)
+        game = app[app_keys.GAME_CONNECTIONS].get(serial)
         state = await game.get_state() if game is not None else await controller.get_state()
-        app["controllers_info"][serial].update(state)
-        await ws_broadcast_response(app, WsCommand.UPDATE_CONTROLLER_STATE, app["controllers_info"][serial])
+        app[app_keys.CONTROLLERS_INFO][serial].update(state)
+        await ws_broadcast_response(app, WsCommand.UPDATE_CONTROLLER_STATE, app[app_keys.CONTROLLERS_INFO][serial])
 
 
-async def websocket_handler(request):
+async def websocket_handler(request: web.Request):
     ws = web.WebSocketResponse()
     try:
         await ws.prepare(request)
-        request.app["websockets"].add(ws)
+        request.app[app_keys.WEBSOCKETS].add(ws)
         async for msg in ws:
             if msg.type == WSMsgType.TEXT:
                 cmd = None
@@ -522,13 +525,13 @@ async def websocket_handler(request):
 
                 try:
                     if cmd == WsCommand.GET_CONNECTIONS:
-                        await ws_send_response(ws, cmd, request.app["config_handler"].connections)
+                        await ws_send_response(ws, cmd, request.app[app_keys.CONFIG_HANDLER].connections)
                     elif cmd in {WsCommand.SEARCH_INPUT, WsCommand.SELECT_SONG, WsCommand.RENAME_PLAYER}:
                         serial = data.get("controller_serial")
-                        if not isinstance(serial, str) or serial not in request.app["joydance_connections"]:
+                        if not isinstance(serial, str) or serial not in request.app[app_keys.GAME_CONNECTIONS]:
                             logger.warning("%s received for unknown controller: %s", cmd, serial)
                             continue
-                        joydance = request.app["joydance_connections"][serial]
+                        joydance = request.app[app_keys.GAME_CONNECTIONS][serial]
                         if isinstance(joydance, JustDanceGameNow):
                             await jdnow_web.handle_action(joydance, ws, cmd, data, send_response=ws_send_response)
                         elif cmd == WsCommand.SEARCH_INPUT and joydance.is_connected and joydance.is_search_opened:
@@ -572,13 +575,13 @@ async def websocket_handler(request):
     except Exception as e:
         logger.error("Fatal error in websocket_handler: %s", e, exc_info=True)
     finally:
-        request.app["websockets"].discard(ws)
+        request.app[app_keys.WEBSOCKETS].discard(ws)
         logger.debug("Websocket handler exiting")
 
     return ws
 
 
-def favicon_handler(request):
+async def favicon_handler(request):
     return web.FileResponse(get_static_path("static/favicon.png"))
 
 
@@ -639,19 +642,20 @@ if __name__ == "__main__":
         mimetypes.types_map[".js"] = "application/javascript"
 
         # Define app variables and load&save config
-        app["joydance_connections"] = {}
-        app["websockets"] = set()
-        app["joydance_connection_locks"] = defaultdict(asyncio.Lock)
-        app["jdnow_guest_lock"] = asyncio.Lock()
-        app["jdnow_sign_in_lock"] = asyncio.Lock()
-        app["jdnow_scoring_workers"] = scoring_workers
-        app["jdnow_assets"] = JDNowAssets()
-        app["controllers"] = {}
-        app["controllers_info"] = defaultdict(dict)
-        app["config_handler"] = ConfigHandler(CONFIG_PATHS)
-        app["loaded_cfg_path"] = app["config_handler"].current_cfg_path
-        app["config_handler"].save_data()
-        app["saved_cfg_path"] = app["config_handler"].current_cfg_path
+        app[app_keys.GAME_CONNECTIONS] = {}
+        app[app_keys.WEBSOCKETS] = set()
+        app[app_keys.CONNECTION_LOCKS] = defaultdict(asyncio.Lock)
+        app[app_keys.JDNOW_GUEST_LOCK] = asyncio.Lock()
+        app[app_keys.JDNOW_SIGN_IN_LOCK] = asyncio.Lock()
+        app[app_keys.JDNOW_SCORING_WORKERS] = scoring_workers
+        app[app_keys.JDNOW_ASSETS] = JDNowAssets()
+        app[app_keys.CONTROLLERS] = {}
+        app[app_keys.CONTROLLERS_INFO] = defaultdict(dict)
+        config_handler = ConfigHandler(CONFIG_PATHS)
+        app[app_keys.CONFIG_HANDLER] = config_handler
+        app[app_keys.LOADED_CONFIG_PATH] = config_handler.current_cfg_path
+        config_handler.save_data()
+        app[app_keys.SAVED_CONFIG_PATH] = config_handler.current_cfg_path
 
         app.on_startup.append(on_startup)
         app.on_cleanup.append(on_cleanup)

@@ -8,6 +8,7 @@ from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
 import dance
+from joydance import app_keys
 from joydance.config_handler import ConfigHandler
 from joydance.games.v1.game import JustDanceGameV1
 
@@ -20,8 +21,12 @@ class ConsoleDiscoveryBrowserTests(unittest.IsolatedAsyncioTestCase):
         }
         self.app = web.Application()
         self.app.update({
-            "websockets": set(), "joydance_connections": {},
-            "config_handler": SimpleNamespace(data=self.config.copy(), validate_config_with_error=ConfigHandler.validate_config_with_error),
+            app_keys.WEBSOCKETS: set(), app_keys.GAME_CONNECTIONS: {},
+            app_keys.CONFIG_HANDLER: SimpleNamespace(
+                data=self.config.copy(), validate_config_with_error=ConfigHandler.validate_config_with_error,
+            ),
+            app_keys.CONTROLLERS: {}, app_keys.CONTROLLERS_INFO: defaultdict(dict),
+            app_keys.CONNECTION_LOCKS: defaultdict(asyncio.Lock),
         })
         self.app.router.add_get("/discovery", dance.discovery_handler)
         self.app.router.add_get("/ws", dance.websocket_handler)
@@ -38,8 +43,8 @@ class ConsoleDiscoveryBrowserTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(response.status, 200)
             self.assertEqual(await response.json(), {"consoles": consoles})
             scan.assert_awaited_once_with("192.168.1.2")
-            self.assertEqual(self.app["config_handler"].data, self.config)
-            self.assertEqual(self.app["joydance_connections"], {})
+            self.assertEqual(self.app[app_keys.CONFIG_HANDLER].data, self.config)
+            self.assertEqual(self.app[app_keys.GAME_CONNECTIONS], {})
             await browser.close()
 
     async def test_scan_failure_returns_an_actionable_error(self):
@@ -72,17 +77,14 @@ class ConsoleDiscoveryBrowserTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_discovered_url_is_validated_and_passed_to_the_legacy_connection(self):
         controller = SimpleNamespace(serial="test", set_accel_collection=Mock(), set_player_led=AsyncMock())
-        self.app.update({
-            "controllers": {"test": controller}, "controllers_info": defaultdict(dict),
-            "joydance_connection_locks": defaultdict(asyncio.Lock),
-        })
+        self.app[app_keys.CONTROLLERS][controller.serial] = controller
         data = {**self.config, "controller_serial": "test", "pairing_method": "old",
                 "console_url": "http://192.168.1.3:9000/custom/"}
         with patch.object(JustDanceGameV1, "start_pair", new=AsyncMock(return_value=Mock())):
             await dance.connect_controller(self.app, None, data)
-        game = self.app["joydance_connections"]["test"]
+        game = self.app[app_keys.GAME_CONNECTIONS]["test"]
         self.assertEqual(game.console_url, "ws://192.168.1.3:9000/custom/smartphone")
-        self.assertNotIn("console_url", self.app["config_handler"].data)
+        self.assertNotIn("console_url", self.app[app_keys.CONFIG_HANDLER].data)
         for changes in (
             {"console_url": "http://8.8.8.8:9000/"},
             {"console_url": "http://192.168.1.4:9000/"},
@@ -92,4 +94,4 @@ class ConsoleDiscoveryBrowserTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(changes=changes), self.assertLogs("dance", level="ERROR"):
                 with self.assertRaises(ValueError):
                     await dance.connect_controller(self.app, None, {**data, **changes})
-        self.assertIs(self.app["joydance_connections"]["test"], game)
+        self.assertIs(self.app[app_keys.GAME_CONNECTIONS]["test"], game)

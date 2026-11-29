@@ -6,19 +6,26 @@ import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
+import warnings
+
+from aiohttp.web import NotAppKeyWarning
 
 import dance
+from joydance import app_keys
 from joydance.constants import JOYDANCE_VERSION
 
 
 class StartupTests(unittest.IsolatedAsyncioTestCase):
-    def test_main_passes_an_explicit_event_loop_to_the_web_server(self):
+    def test_main_configures_web_server_without_startup_warnings(self):
         with (
             TemporaryDirectory() as directory,
             patch.object(sys, "argv", [dance.__file__]),
             patch("joydance.config_handler.get_config_paths", return_value=[str(Path(directory) / "config.cfg")]),
             patch("aiohttp.web.run_app") as run_app,
+            warnings.catch_warnings(),
         ):
+            warnings.simplefilter("error", NotAppKeyWarning)
+            warnings.simplefilter("error", DeprecationWarning)
             runpy.run_path(dance.__file__, run_name="__main__")
 
         run_app.assert_called_once()
@@ -48,7 +55,7 @@ class StartupTests(unittest.IsolatedAsyncioTestCase):
                 with (patch.object(dance, "JOYDANCE_VERSION", local),
                       patch.object(dance.aiohttp, "ClientSession", return_value=session),
                       patch("builtins.print") as printed):
-                    await dance.on_startup({"loaded_cfg_path": None, "saved_cfg_path": None})
+                    await dance.on_startup({app_keys.LOADED_CONFIG_PATH: None, app_keys.SAVED_CONFIG_PATH: None})
                 notice = f"Version {remote.removeprefix('v')} is available"
                 self.assertEqual(any(notice in str(call) for call in printed.call_args_list), expected)
                 session.get.assert_called_once()
@@ -63,7 +70,7 @@ class StartupTests(unittest.IsolatedAsyncioTestCase):
                 session.get.return_value = request
                 with patch.object(dance.aiohttp, "ClientSession", return_value=session) as factory, \
                         patch("builtins.print"):
-                    await dance.on_startup({"loaded_cfg_path": None, "saved_cfg_path": None})
+                    await dance.on_startup({app_keys.LOADED_CONFIG_PATH: None, app_keys.SAVED_CONFIG_PATH: None})
                 self.assertEqual(factory.call_args.kwargs["timeout"].total, 3)
                 self.assertEqual(session.get.call_count, 2)
                 for request_call in session.get.call_args_list:
@@ -77,7 +84,7 @@ class StartupTests(unittest.IsolatedAsyncioTestCase):
         session.get.return_value = request
         with patch.object(dance.aiohttp, "ClientSession", return_value=session), patch("builtins.print"):
             with self.assertRaises(asyncio.CancelledError):
-                await dance.on_startup({"loaded_cfg_path": None, "saved_cfg_path": None})
+                await dance.on_startup({app_keys.LOADED_CONFIG_PATH: None, app_keys.SAVED_CONFIG_PATH: None})
         session.get.assert_called_once()
 
     async def test_banner_works_with_redirected_windows_output(self):
@@ -92,7 +99,7 @@ class StartupTests(unittest.IsolatedAsyncioTestCase):
         session.__aenter__.return_value = session
         session.get.return_value = request
         with patch.object(dance.sys, "stdout", stream), patch.object(dance.aiohttp, "ClientSession", return_value=session):
-            await dance.on_startup({"loaded_cfg_path": None, "saved_cfg_path": None})
+            await dance.on_startup({app_keys.LOADED_CONFIG_PATH: None, app_keys.SAVED_CONFIG_PATH: None})
         stream.flush()
         text = output.getvalue().decode("utf-8")
         self.assertIn("░", text)

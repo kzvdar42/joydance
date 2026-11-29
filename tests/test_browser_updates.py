@@ -11,6 +11,7 @@ from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
 import dance
+from joydance import app_keys
 from joydance.config_handler import ConfigHandler
 from joydance.constants import WsCommand
 from joydance.controllers.joycon.joycon_wrapper import JoyConWrapper
@@ -39,10 +40,10 @@ class BrowserUpdateTests(unittest.IsolatedAsyncioTestCase):
         async def broadcast(app, command, data):
             await updates.put((command, data))
 
-        app = {"controllers": {"first": first, "second": second},
-               "controllers_info": {"first": {}, "second": {}},
-               "joydance_connections": {"first": SimpleNamespace(disconnect=disconnect)},
-               "joydance_connection_locks": defaultdict(asyncio.Lock)}
+        app = {app_keys.CONTROLLERS: {"first": first, "second": second},
+               app_keys.CONTROLLERS_INFO: {"first": {}, "second": {}},
+               app_keys.GAME_CONNECTIONS: {"first": SimpleNamespace(disconnect=disconnect)},
+               app_keys.CONNECTION_LOCKS: defaultdict(asyncio.Lock)}
 
         with (patch.object(dance, "PC_CONNECTION_CHECK_INTERVAL", 0.005),
               patch.object(dance, "PC_RECONNECT_TIMEOUT", 0.05),
@@ -60,7 +61,7 @@ class BrowserUpdateTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(await asyncio.wait_for(updates.get(), 2), (
                     WsCommand.REMOVE_CONTROLLER, {"serial": "second"},
                 ))
-                self.assertIn("first", app["controllers"])
+                self.assertIn("first", app[app_keys.CONTROLLERS])
                 release_cleanup.set()
                 self.assertEqual(await asyncio.wait_for(updates.get(), 2), (
                     WsCommand.REMOVE_CONTROLLER, {"serial": "first"},
@@ -80,9 +81,9 @@ class BrowserUpdateTests(unittest.IsolatedAsyncioTestCase):
         controller.joycon._reconnect_future = reconnect
         game = SimpleNamespace(disconnect=AsyncMock())
         app = web.Application()
-        app.update({"controllers": {"left": controller}, "controllers_info": {"left": {"state": 4}},
-                    "joydance_connections": {"left": game}, "joydance_connection_locks": defaultdict(asyncio.Lock),
-                    "websockets": set()})
+        app.update({app_keys.CONTROLLERS: {"left": controller}, app_keys.CONTROLLERS_INFO: {"left": {"state": 4}},
+                    app_keys.GAME_CONNECTIONS: {"left": game}, app_keys.CONNECTION_LOCKS: defaultdict(asyncio.Lock),
+                    app_keys.WEBSOCKETS: set()})
         app.router.add_get("/ws", dance.websocket_handler)
         app.cleanup_ctx.append(dance.controller_connection_monitor)
         client = TestClient(TestServer(app))
@@ -97,10 +98,10 @@ class BrowserUpdateTests(unittest.IsolatedAsyncioTestCase):
         with (patch.object(dance, "PC_CONNECTION_CHECK_INTERVAL", 0.01),
               patch.object(dance, "PC_RECONNECT_TIMEOUT", 0.5)):
             controller.joycon.is_connected.clear()
-            app["controllers_info"]["left"]["pc_reconnecting"] = True
+            app[app_keys.CONTROLLERS_INFO]["left"]["pc_reconnecting"] = True
             await expect("update_controller_state", {"serial": "left", "pc_reconnecting": True})
             controller.joycon.is_connected.set()
-            app["controllers_info"]["left"]["pc_reconnecting"] = False
+            app[app_keys.CONTROLLERS_INFO]["left"]["pc_reconnecting"] = False
             await expect("update_controller_state", {"serial": "left", "pc_reconnecting": False})
             game.disconnect.assert_not_awaited()
 
@@ -110,25 +111,25 @@ class BrowserUpdateTests(unittest.IsolatedAsyncioTestCase):
             await expect("remove_controller", {"serial": "left"})
             self.assertTrue(reconnect.cancelled())
             game.disconnect.assert_awaited_once_with(should_reconnect=False)
-            self.assertEqual(app["joydance_connections"], {})
-            self.assertEqual(app["controllers"], {})
-            self.assertEqual(app["controllers_info"], {})
+            self.assertEqual(app[app_keys.GAME_CONNECTIONS], {})
+            self.assertEqual(app[app_keys.CONTROLLERS], {})
+            self.assertEqual(app[app_keys.CONTROLLERS_INFO], {})
 
-            app["controllers"]["offline"] = expiring
-            app["controllers_info"]["offline"] = {"state": 0}
+            app[app_keys.CONTROLLERS]["offline"] = expiring
+            app[app_keys.CONTROLLERS_INFO]["offline"] = {"state": 0}
             await expect("update_controller_state", {"serial": "offline", "pc_reconnecting": True})
             await expect("remove_controller", {"serial": "offline"})
-            self.assertEqual(app["controllers"], {})
-            self.assertEqual(app["controllers_info"], {})
+            self.assertEqual(app[app_keys.CONTROLLERS], {})
+            self.assertEqual(app[app_keys.CONTROLLERS_INFO], {})
 
     async def test_rumble_can_be_toggled_before_pairing_and_keeps_state_on_refresh(self):
         controller = JoyConWrapper(JOYCON_VENDOR_ID, JOYCON_L_PRODUCT_ID, "rumble-test")
         self.addCleanup(controller.close)
         controller.battery_level = AsyncMock(return_value=4)
         app = web.Application()
-        app.update({"controllers": {controller.serial: controller}, "joydance_connections": {},
-                    "controllers_info": {controller.serial: {"serial": controller.serial, "state": 0}},
-                    "websockets": set()})
+        app.update({app_keys.CONTROLLERS: {controller.serial: controller}, app_keys.GAME_CONNECTIONS: {},
+                    app_keys.CONTROLLERS_INFO: {controller.serial: {"serial": controller.serial, "state": 0}},
+                    app_keys.WEBSOCKETS: set()})
         app.router.add_get("/ws", dance.websocket_handler)
         client = TestClient(TestServer(app))
         await client.start_server()
@@ -147,7 +148,7 @@ class BrowserUpdateTests(unittest.IsolatedAsyncioTestCase):
 
         await toggle(False)
         game = JustDanceGameV2(controller)
-        app["joydance_connections"][controller.serial] = game
+        app[app_keys.GAME_CONNECTIONS][controller.serial] = game
         self.assertFalse((await game.get_state())["rumble_enabled"])
         await toggle(True)
         self.assertTrue((await game.get_state(False))["rumble_enabled"])
@@ -160,10 +161,10 @@ class BrowserUpdateTests(unittest.IsolatedAsyncioTestCase):
                                          get_state=AsyncMock(return_value={"motion_settings": settings}))
             game = SimpleNamespace(is_connected=True, get_state=AsyncMock(return_value={"motion_settings": settings}))
             app = web.Application()
-            app.update({"controllers": {"left": controller}, "config_handler": config,
-                        "controllers_info": {"left": {"serial": "left", "state": 0}},
-                        "websockets": set(), "joydance_connections": {"left": game},
-                        "joydance_connection_locks": defaultdict(asyncio.Lock)})
+            app.update({app_keys.CONTROLLERS: {"left": controller}, app_keys.CONFIG_HANDLER: config,
+                        app_keys.CONTROLLERS_INFO: {"left": {"serial": "left", "state": 0}},
+                        app_keys.WEBSOCKETS: set(), app_keys.GAME_CONNECTIONS: {"left": game},
+                        app_keys.CONNECTION_LOCKS: defaultdict(asyncio.Lock)})
             app.router.add_get("/ws", dance.websocket_handler)
             client = TestClient(TestServer(app))
             await client.start_server()
@@ -205,9 +206,9 @@ class BrowserUpdateTests(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(directory.cleanup)
         config = ConfigHandler(str(Path(directory.name) / "config.cfg"))
         app = web.Application()
-        app.update({"config_handler": config, "joydance_connections": {}, "websockets": set(),
-                    "controllers_info": {"left": {"serial": "left", "state": 0}},
-                    "jdnow_sign_in_lock": asyncio.Lock(), "jdnow_guest_lock": asyncio.Lock()})
+        app.update({app_keys.CONFIG_HANDLER: config, app_keys.GAME_CONNECTIONS: {}, app_keys.WEBSOCKETS: set(),
+                    app_keys.CONTROLLERS_INFO: {"left": {"serial": "left", "state": 0}},
+                    app_keys.JDNOW_SIGN_IN_LOCK: asyncio.Lock(), app_keys.JDNOW_GUEST_LOCK: asyncio.Lock()})
         app_path = str(Path(dance.__file__).resolve())
         app.router.add_post("/jdnow/sign-in", partial(
             jdnow_web.sign_in_handler, port=dance.WEB_PORT, app_path=app_path, broadcast=dance.ws_broadcast_response,
@@ -221,13 +222,13 @@ class BrowserUpdateTests(unittest.IsolatedAsyncioTestCase):
         private_id = "private-linked-profile-1234"
 
         def open_window_stub(_):
-            self.assertTrue(app["jdnow_sign_in_lock"].locked())
-            self.assertFalse(app["jdnow_guest_lock"].locked())
+            self.assertTrue(app[app_keys.JDNOW_SIGN_IN_LOCK].locked())
+            self.assertFalse(app[app_keys.JDNOW_GUEST_LOCK].locked())
             return "test-ubisoft-id"
 
         def recover_stub(_):
-            self.assertTrue(app["jdnow_sign_in_lock"].locked())
-            self.assertTrue(app["jdnow_guest_lock"].locked())
+            self.assertTrue(app[app_keys.JDNOW_SIGN_IN_LOCK].locked())
+            self.assertTrue(app[app_keys.JDNOW_GUEST_LOCK].locked())
             return private_id, "Linked Dancer"
 
         with (
@@ -253,8 +254,8 @@ class BrowserUpdateTests(unittest.IsolatedAsyncioTestCase):
         first, second = [Mock(spec=JustDanceGameNow, search_songs=AsyncMock(), select_song=AsyncMock(),
                               rename_player=AsyncMock(), on_state_changed=AsyncMock()) for _ in range(2)]
         app = web.Application()
-        app.update({"websockets": set(), "joydance_connections": {"first": first, "second": second},
-                    "config_handler": SimpleNamespace(connections=[])})
+        app.update({app_keys.WEBSOCKETS: set(), app_keys.GAME_CONNECTIONS: {"first": first, "second": second},
+                    app_keys.CONFIG_HANDLER: SimpleNamespace(connections=[])})
         app.router.add_get("/ws", dance.websocket_handler)
         client = TestClient(TestServer(app))
         await client.start_server()
@@ -292,7 +293,7 @@ class BrowserUpdateTests(unittest.IsolatedAsyncioTestCase):
         first = SimpleNamespace(is_connected=True, is_search_opened=True, send_message=AsyncMock())
         second = SimpleNamespace(is_connected=True, is_search_opened=True, send_message=AsyncMock())
         app = web.Application()
-        app.update({"websockets": set(), "joydance_connections": {"first": first, "second": second}})
+        app.update({app_keys.WEBSOCKETS: set(), app_keys.GAME_CONNECTIONS: {"first": first, "second": second}})
         app.router.add_get("/ws", dance.websocket_handler)
         client = TestClient(TestServer(app))
         await client.start_server()
@@ -346,10 +347,12 @@ class BrowserUpdateTests(unittest.IsolatedAsyncioTestCase):
         )
         app = web.Application()
         app.update({
-            "websockets": set(), "controllers": {"test": controller},
-            "controllers_info": defaultdict(dict, {"test": {"serial": "test"}}),
-            "joydance_connections": {}, "joydance_connection_locks": defaultdict(asyncio.Lock),
-            "config_handler": SimpleNamespace(data={}, validate_config_with_error=ConfigHandler.validate_config_with_error),
+            app_keys.WEBSOCKETS: set(), app_keys.CONTROLLERS: {"test": controller},
+            app_keys.CONTROLLERS_INFO: defaultdict(dict, {"test": {"serial": "test"}}),
+            app_keys.GAME_CONNECTIONS: {}, app_keys.CONNECTION_LOCKS: defaultdict(asyncio.Lock),
+            app_keys.CONFIG_HANDLER: SimpleNamespace(
+                data={}, validate_config_with_error=ConfigHandler.validate_config_with_error,
+            ),
         })
         app.router.add_get("/ws", dance.websocket_handler)
         client = TestClient(TestServer(app))
@@ -357,11 +360,11 @@ class BrowserUpdateTests(unittest.IsolatedAsyncioTestCase):
         self.addAsyncCleanup(client.close)
         original = await client.ws_connect("/ws")
         with patch.object(JustDanceGameV2, "pair", new=asyncio.Event().wait):
-            await dance.connect_controller(app, next(iter(app["websockets"])), {
+            await dance.connect_controller(app, next(iter(app[app_keys.WEBSOCKETS])), {
                 "controller_serial": "test", "pairing_method": "fast",
                 "host_ip_addr": "192.168.1.2", "console_ip_addr": "192.168.1.3", "pairing_code": "123456",
             })
-            game = app["joydance_connections"]["test"]
+            game = app[app_keys.GAME_CONNECTIONS]["test"]
             self.addAsyncCleanup(game.disconnect, should_reconnect=False)
             await original.close()
             replacement = await client.ws_connect("/ws")
@@ -393,10 +396,10 @@ class BrowserUpdateTests(unittest.IsolatedAsyncioTestCase):
             await another_browser.close()
             # Wait for both server handlers to finish their registry cleanup.
             async def wait_until_removed():
-                while app["websockets"]:
+                while app[app_keys.WEBSOCKETS]:
                     await asyncio.sleep(0)
             await asyncio.wait_for(wait_until_removed(), 1)
-            self.assertEqual(app["websockets"], set())
+            self.assertEqual(app[app_keys.WEBSOCKETS], set())
 
     async def test_closed_or_failing_browser_does_not_block_other_updates(self):
         closed = Mock(closed=True, send_json=AsyncMock())
@@ -404,7 +407,8 @@ class BrowserUpdateTests(unittest.IsolatedAsyncioTestCase):
         healthy = Mock(closed=False, send_json=AsyncMock())
         with self.assertLogs("dance", level="ERROR"):
             await dance.ws_broadcast_response(
-                {"websockets": {closed, failing, healthy}}, WsCommand.UPDATE_CONTROLLER_STATE, {"serial": "test", "state": 4},
+                {app_keys.WEBSOCKETS: {closed, failing, healthy}},
+                WsCommand.UPDATE_CONTROLLER_STATE, {"serial": "test", "state": 4},
             )
         closed.send_json.assert_not_awaited()
         healthy.send_json.assert_awaited_once_with({"cmd": "resp_update_controller_state", "data": {"serial": "test", "state": 4}})

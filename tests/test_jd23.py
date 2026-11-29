@@ -23,6 +23,7 @@ from cryptography.hazmat.primitives.serialization import Encoding
 from cryptography.x509.oid import NameOID
 from websockets.protocol import State
 
+from joydance import app_keys
 from joydance.config_handler import ConfigHandler, is_valid_pairing_code
 from joydance.constants import Command, PairingState
 from joydance.games.factory import create_game
@@ -507,9 +508,14 @@ class JD23GameTests(unittest.IsolatedAsyncioTestCase):
         game.ws = None
         config = SimpleNamespace(data={}, validate_config_with_error=ConfigHandler.validate_config_with_error)
         previous = SimpleNamespace(disconnect=AsyncMock())
-        app = {"controllers": {game.controller.serial: game.controller}, "controllers_info": defaultdict(dict),
-               "joydance_connections": {game.controller.serial: previous}, "websockets": set(),
-               "joydance_connection_locks": defaultdict(asyncio.Lock), "config_handler": config}
+        app = {
+            app_keys.CONTROLLERS: {game.controller.serial: game.controller},
+            app_keys.CONTROLLERS_INFO: defaultdict(dict),
+            app_keys.GAME_CONNECTIONS: {game.controller.serial: previous},
+            app_keys.WEBSOCKETS: set(),
+            app_keys.CONNECTION_LOCKS: defaultdict(asyncio.Lock),
+            app_keys.CONFIG_HANDLER: config,
+        }
 
         def factory(**kwargs):
             result = create_game(**kwargs)
@@ -521,10 +527,10 @@ class JD23GameTests(unittest.IsolatedAsyncioTestCase):
                     host_ip_addr="", console_ip_addr="192.168.1.3")
         with patch.object(dance, "create_game", new=factory):
             await dance.connect_controller(app, None, data)
-        result = app["joydance_connections"][game.controller.serial]
+        result = app[app_keys.GAME_CONNECTIONS][game.controller.serial]
         self.assertIsInstance(result, JustDanceGame2023)
         self.assertEqual(result.pairing_code, "ABCD1234")
-        self.assertEqual(app["controllers_info"][game.controller.serial]["pairing_code"], "ABCD1234")
+        self.assertEqual(app[app_keys.CONTROLLERS_INFO][game.controller.serial]["pairing_code"], "ABCD1234")
         self.assertEqual(config.data["pairing_code"], "ABCD1234")
         self.assertIsNone(result.console_ip_addr)
         previous.disconnect.assert_awaited_once_with(should_reconnect=False)

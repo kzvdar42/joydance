@@ -13,6 +13,7 @@ import zlib
 
 from websockets.protocol import State
 
+from joydance import app_keys
 from joydance.config_handler import ConfigHandler, is_valid_pairing_code
 from joydance.constants import Command, PairingState
 from joydance.games.jdnow.api import JDNowAPI, parse_json, read_limited, service_url
@@ -934,35 +935,42 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
             controller = game().controller
             scoring_workers = Mock(spec=JDNowScoringWorkers)
             assets = Mock(spec=JDNowAssets)
-            app = {"config_handler": config, "controllers": {controller.serial: controller},
-                   "controllers_info": {controller.serial: {}}, "joydance_connections": {}, "websockets": set(),
-                   "joydance_connection_locks": {controller.serial: asyncio.Lock()}, "jdnow_guest_lock": asyncio.Lock(),
-                   "jdnow_scoring_workers": scoring_workers, "jdnow_assets": assets}
+            app = {
+                app_keys.CONFIG_HANDLER: config,
+                app_keys.CONTROLLERS: {controller.serial: controller},
+                app_keys.CONTROLLERS_INFO: {controller.serial: {}},
+                app_keys.GAME_CONNECTIONS: {},
+                app_keys.WEBSOCKETS: set(),
+                app_keys.CONNECTION_LOCKS: {controller.serial: asyncio.Lock()},
+                app_keys.JDNOW_GUEST_LOCK: asyncio.Lock(),
+                app_keys.JDNOW_SCORING_WORKERS: scoring_workers,
+                app_keys.JDNOW_ASSETS: assets,
+            }
             data = {"controller_serial": controller.serial, "pairing_method": "jdnow", "pairing_code": "22965",
                     "host_ip_addr": "", "console_ip_addr": ""}
             with patch.object(JustDanceGameNow, "start_pair", new=AsyncMock(return_value=Mock())):
                 await dance.connect_controller(app, Mock(), data)
-                connection = app["joydance_connections"][controller.serial]
+                connection = app[app_keys.GAME_CONNECTIONS][controller.serial]
                 self.assertIsInstance(connection, JustDanceGameNow)
                 self.assertEqual(connection._player_id, original)
                 self.assertIsNone(connection.console_ip_addr)
                 self.assertIs(connection._scoring_workers, scoring_workers)
                 self.assertIs(connection._assets, assets)
                 await dance.connect_controller(app, Mock(), {**data, "jdnow_guest": "new"})
-                new_connection = app["joydance_connections"][controller.serial]
+                new_connection = app[app_keys.GAME_CONNECTIONS][controller.serial]
                 self.assertIsNone(new_connection._player_id)
                 self.assertEqual(config.get_jdnow_player_id(controller.serial), original)
                 new_connection._on_guest(fresh, "Fresh")
                 connection._on_guest(original, "Stale callback")
                 self.assertEqual(config.get_jdnow_player_id(controller.serial), fresh)
                 await dance.connect_controller(app, Mock(), {**data, "jdnow_guest": original_key})
-                restored = app["joydance_connections"][controller.serial]
+                restored = app[app_keys.GAME_CONNECTIONS][controller.serial]
                 self.assertEqual(restored._player_id, original)
                 restored._on_guest(original, "Original")
                 await restored.on_state_changed({"state": PairingState.DISCONNECTED.value})
             self.assertEqual(ConfigHandler(config.current_cfg_path).get_jdnow_player_id(controller.serial),
                              original)
-            info = app["controllers_info"][controller.serial]
+            info = app[app_keys.CONTROLLERS_INFO][controller.serial]
             self.assertEqual([guest["name"] for guest in info["jdnow_guests"]], ["Guest 1 · Original", "Guest 2 · Fresh"])
             self.assertEqual(info["jdnow_guest"], original_key)
             self.assertNotIn("private-profile", json.dumps(info))
@@ -986,10 +994,15 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
             for serial, controller in controllers.items():
                 controller.serial = serial
             browser = Mock(closed=False, send_json=AsyncMock())
-            app = {"config_handler": config, "controllers": controllers,
-                   "controllers_info": {serial: {"serial": serial, "state": 0} for serial in controllers},
-                   "joydance_connections": {}, "websockets": {browser}, "jdnow_guest_lock": asyncio.Lock(),
-                   "joydance_connection_locks": {serial: asyncio.Lock() for serial in controllers}}
+            app = {
+                app_keys.CONFIG_HANDLER: config,
+                app_keys.CONTROLLERS: controllers,
+                app_keys.CONTROLLERS_INFO: {serial: {"serial": serial, "state": 0} for serial in controllers},
+                app_keys.GAME_CONNECTIONS: {},
+                app_keys.WEBSOCKETS: {browser},
+                app_keys.JDNOW_GUEST_LOCK: asyncio.Lock(),
+                app_keys.CONNECTION_LOCKS: {serial: asyncio.Lock() for serial in controllers},
+            }
 
             async def start_pair(connection):
                 await connection.on_state_changed({"connection_requested": True, "state": PairingState.PAIRING.value})
@@ -1003,13 +1016,13 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(results.count(None), 1)
                 self.assertTrue(any(isinstance(error, GameConnectionError) and "already in use" in str(error)
                                     for error in results))
-                owner, connection = next(iter(app["joydance_connections"].items()))
+                owner, connection = next(iter(app[app_keys.GAME_CONNECTIONS].items()))
                 other = "right" if owner == "left" else "left"
                 self.assertEqual(connection._player_id, player_id)
-                self.assertEqual(app["controllers_info"][other]["jdnow_guests"], [])
+                self.assertEqual(app[app_keys.CONTROLLERS_INFO][other]["jdnow_guests"], [])
                 connection.is_connected = True
                 await connection.on_state_changed({"state": PairingState.CONNECTED.value})
-                self.assertEqual(app["controllers_info"][other]["jdnow_guests"], [])
+                self.assertEqual(app[app_keys.CONTROLLERS_INFO][other]["jdnow_guests"], [])
 
                 target_id = "private-target-profile-123456"
                 config.save_jdnow_player_id("target", target_id, "Target")
@@ -1040,15 +1053,15 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
 
                 self.assertIsInstance(result, GameConnectionError)
                 self.assertIn("already in use", str(result))
-                self.assertIsNone(app["joydance_connections"][owner].reserved_guest_id)
-                self.assertEqual(app["joydance_connections"][other].reserved_guest_id, target_id)
+                self.assertIsNone(app[app_keys.GAME_CONNECTIONS][owner].reserved_guest_id)
+                self.assertEqual(app[app_keys.GAME_CONNECTIONS][other].reserved_guest_id, target_id)
                 self.assertEqual(config.data["pairing_code"], "54321")
-                self.assertEqual(app["controllers_info"][owner]["pairing_code"], "22965")
-                self.assertEqual(app["controllers_info"][other]["jdnow_guests"], [entry])
+                self.assertEqual(app[app_keys.CONTROLLERS_INFO][owner]["pairing_code"], "22965")
+                self.assertEqual(app[app_keys.CONTROLLERS_INFO][other]["jdnow_guests"], [entry])
                 await dance.connect_controller(app, browser, {**data, "controller_serial": other})
-                self.assertEqual(app["joydance_connections"][other]._player_id, player_id)
+                self.assertEqual(app[app_keys.GAME_CONNECTIONS][other]._player_id, player_id)
                 await dance.disconnect_controller(app, browser, {"controller_serial": other})
-                self.assertIn(entry, app["controllers_info"][owner]["jdnow_guests"])
+                self.assertIn(entry, app[app_keys.CONTROLLERS_INFO][owner]["jdnow_guests"])
             self.assertNotIn(player_id, str(browser.send_json.await_args_list))
 
     async def test_join_waits_for_sync_and_requires_player_acknowledgement(self):

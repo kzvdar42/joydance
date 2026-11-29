@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
 import dance
+from joydance import app_keys
 from joydance.config_handler import ConfigHandler
 from joydance.games.factory import create_game
 from joydance.games.v2.game import JustDanceGameV2
@@ -22,12 +23,12 @@ class SessionOwnershipTests(unittest.IsolatedAsyncioTestCase):
             animate_connecting_led=AsyncMock(),
         )
         self.app = {
-            "controllers": {"test": self.controller},
-            "controllers_info": defaultdict(dict),
-            "joydance_connections": {},
-            "websockets": set(),
-            "joydance_connection_locks": defaultdict(asyncio.Lock),
-            "config_handler": SimpleNamespace(
+            app_keys.CONTROLLERS: {"test": self.controller},
+            app_keys.CONTROLLERS_INFO: defaultdict(dict),
+            app_keys.GAME_CONNECTIONS: {},
+            app_keys.WEBSOCKETS: set(),
+            app_keys.CONNECTION_LOCKS: defaultdict(asyncio.Lock),
+            app_keys.CONFIG_HANDLER: SimpleNamespace(
                 data={}, validate_config_with_error=ConfigHandler.validate_config_with_error,
             ),
         }
@@ -59,25 +60,25 @@ class SessionOwnershipTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(method=method):
                 data = {**self.data, "pairing_method": method}
                 await dance.connect_controller(self.app, self.ws, data)
-                game = self.app["joydance_connections"]["test"]
+                game = self.app[app_keys.GAME_CONNECTIONS]["test"]
                 self.assertIsInstance(game, JustDanceGameV2)
                 self.assertEqual(game.pairing_method, method)
                 self.assertIsNone(game.console_ip_addr)
                 self.assertEqual(game.host_ip_addr, data["host_ip_addr"])
                 self.assertEqual(game.pairing_code, data["pairing_code"])
-                self.assertEqual(self.app["controllers_info"]["test"]["pairing_code"], data["pairing_code"])
-                self.assertEqual(self.app["config_handler"].data["pairing_method"], method)
+                self.assertEqual(self.app[app_keys.CONTROLLERS_INFO]["test"]["pairing_code"], data["pairing_code"])
+                self.assertEqual(self.app[app_keys.CONFIG_HANDLER].data["pairing_method"], method)
 
     async def test_popup_close_and_disconnect_hide_keyboard_in_all_browsers(self):
         self.controller.get_latest_command = Mock(return_value=None)
         browsers = [Mock(closed=False, send_json=AsyncMock()) for _ in range(2)]
-        self.app["websockets"].update(browsers)
+        self.app[app_keys.WEBSOCKETS].update(browsers)
         for method in ("old", "fast"):
             for reason in ("popup", "replacement", "manual_disconnect", "connection_loss", "connection_error"):
                 with self.subTest(protocol=method, reason=reason):
                     data = {**self.data, "pairing_method": method}
                     await dance.connect_controller(self.app, self.ws, data)
-                    game = self.app["joydance_connections"]["test"]
+                    game = self.app[app_keys.GAME_CONNECTIONS]["test"]
                     game.is_connected = True
                     for browser in browsers:
                         browser.send_json.reset_mock()
@@ -124,7 +125,7 @@ class SessionOwnershipTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(protocol=method):
                 data = {**self.data, "pairing_method": method}
                 await dance.connect_controller(self.app, self.ws, data)
-                first = self.app["joydance_connections"]["test"]
+                first = self.app[app_keys.GAME_CONNECTIONS]["test"]
                 first_pair = first.pair_task
                 retry = asyncio.create_task(asyncio.Event().wait())
                 first.reconnection_task = retry
@@ -134,7 +135,7 @@ class SessionOwnershipTests(unittest.IsolatedAsyncioTestCase):
                 await asyncio.sleep(0)
 
                 await dance.connect_controller(self.app, self.ws, data)
-                second = self.app["joydance_connections"]["test"]
+                second = self.app[app_keys.GAME_CONNECTIONS]["test"]
                 second_pair = second.pair_task
                 await asyncio.sleep(0)
                 await dance.disconnect_controller(self.app, self.ws, data)
@@ -151,7 +152,7 @@ class SessionOwnershipTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_overlapping_connects_and_stop_wait_for_previous_socket_cleanup(self):
         await dance.connect_controller(self.app, self.ws, self.data)
-        first = self.app["joydance_connections"]["test"]
+        first = self.app[app_keys.GAME_CONNECTIONS]["test"]
         close_started, close_release = asyncio.Event(), asyncio.Event()
 
         async def close():
@@ -166,7 +167,7 @@ class SessionOwnershipTests(unittest.IsolatedAsyncioTestCase):
             tasks.append(asyncio.create_task(dance.connect_controller(self.app, self.ws, self.data)))
             tasks.append(asyncio.create_task(dance.disconnect_controller(self.app, self.ws, self.data)))
             await asyncio.sleep(0)
-            self.assertIs(self.app["joydance_connections"]["test"], first)
+            self.assertIs(self.app[app_keys.GAME_CONNECTIONS]["test"], first)
             self.assertTrue(all(not task.done() for task in tasks))
         finally:
             close_release.set()
@@ -178,11 +179,11 @@ class SessionOwnershipTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_invalid_replacement_keeps_current_session_running(self):
         await dance.connect_controller(self.app, self.ws, self.data)
-        first = self.app["joydance_connections"]["test"]
+        first = self.app[app_keys.GAME_CONNECTIONS]["test"]
         with self.assertLogs("dance", level="ERROR"):
             with self.assertRaises(ValueError):
                 await dance.connect_controller(
                     self.app, self.ws, {**self.data, "pairing_method": "invalid"},
                 )
-        self.assertIs(self.app["joydance_connections"]["test"], first)
+        self.assertIs(self.app[app_keys.GAME_CONNECTIONS]["test"], first)
         self.assertFalse(first.pair_task.done())

@@ -3,7 +3,7 @@ from collections.abc import Callable
 import logging
 import hid
 
-from joydance.controllers import AbstractControllerWrapper, JoyConWrapper
+from joydance.controllers import JoyConWrapper
 
 
 logger = logging.getLogger(__name__)
@@ -66,9 +66,9 @@ async def get_device_ids():
 
 
 async def update_controllers_list(
-    controllers: dict[str, AbstractControllerWrapper] = {},
+    controllers: dict[str, JoyConWrapper] = {},
     *, get_controller_settings: Callable[[str], dict[str, bool]] | None = None,
-) -> dict[str, AbstractControllerWrapper]:
+) -> dict[str, JoyConWrapper]:
     """Update the controllers list with the new devices."""
     devices = await get_device_ids()
     logger.debug("update_controllers_list devices: %s", devices)
