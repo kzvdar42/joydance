@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 
 class JDNowScoringWorkers:
     def __init__(self):
-        self._capacity = min(6, os.cpu_count() or 1)
+        self._capacity = min(6, os.process_cpu_count() or 1)
         self._executor = None
         self._warmup = ()
         self._unavailable = False

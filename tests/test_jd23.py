@@ -171,7 +171,7 @@ class JD23AuthTests(unittest.IsolatedAsyncioTestCase):
     async def test_unreadable_or_unsafe_error_details_preserve_http_failure(self):
         for body in (b"<html>Forbidden</html>", b'{"errorCode":', b"[]",
                      b'{"errorCode":"secret-ticket"}', b'{"errorCode":true}',
-                     b'{"errorCode":9999999}', asyncio.TimeoutError(), aiohttp.ClientPayloadError()):
+                     b'{"errorCode":9999999}', TimeoutError(), aiohttp.ClientPayloadError()):
             session, response = MagicMock(), MagicMock(status=403)
             response.content.read = AsyncMock(**({"side_effect": body} if isinstance(body, Exception)
                                                 else {"return_value": body}))

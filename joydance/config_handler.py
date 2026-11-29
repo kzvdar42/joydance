@@ -332,21 +332,20 @@ class ConfigHandler:
         config_path = self._cfg_path
         if config_path is not None:
             config_folder = os.path.dirname(config_path)
-            temporary_path = None
             try:
                 if config_folder:
                     os.makedirs(config_folder, exist_ok=True)
-                with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=config_folder or ".", delete=False) as fp:
-                    temporary_path = fp.name
+                with tempfile.NamedTemporaryFile(
+                    mode="w", encoding="utf-8", dir=config_folder or ".", delete_on_close=False,
+                ) as fp:
                     self._parser.write(fp)
-                os.replace(temporary_path, config_path)
+                    # Windows requires closing the file before replacing it.
+                    fp.close()
+                    os.replace(fp.name, config_path)
                 self.current_cfg_path = config_path
                 return True
             except OSError:
                 pass
-            finally:
-                if temporary_path and os.path.exists(temporary_path):
-                    os.unlink(temporary_path)
         print(f'Failed to write config file to "{config_path or self.cfg_paths}"')
         return False
 

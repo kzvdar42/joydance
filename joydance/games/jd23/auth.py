@@ -1,5 +1,4 @@
 """JD23+ controller authentication reconstructed from controller 27.0.0.61."""
-import asyncio
 import base64
 from datetime import datetime, timezone
 import hashlib
@@ -112,7 +111,7 @@ class JD23Pairing:
                     code = error.get("errorCode") if isinstance(error, dict) else None
                     if type(code) is int and 0 <= code <= 999999:
                         service_error = f", service error {code}"
-                except (ValueError, aiohttp.ClientError, asyncio.TimeoutError):
+                except (ValueError, aiohttp.ClientError, TimeoutError):
                     pass
                 invalid_code = code_request and response.status in {400, 404, 410}
                 raise GameConnectionError(

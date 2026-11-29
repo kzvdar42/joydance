@@ -265,7 +265,7 @@ class JDNowScoringTests(unittest.TestCase):
 
 class JDNowScoringWorkerTests(unittest.IsolatedAsyncioTestCase):
     async def test_shared_processes_return_the_same_scores_as_local_scoring(self):
-        with patch("joydance.games.jdnow.workers.os.cpu_count", return_value=2):
+        with patch("joydance.games.jdnow.workers.os.process_cpu_count", return_value=2):
             workers = JDNowScoringWorkers()
         self.addCleanup(workers.close)
         classifier = read_classifier(classifier_bytes())
@@ -277,6 +277,7 @@ class JDNowScoringWorkerTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(workers._executor)
         self.assertEqual(await workers.score(*args[0]), expected[0])
         workers.prepare(2)
+        self.assertEqual(len(workers._warmup), 2)
         await asyncio.wait_for(asyncio.gather(*(asyncio.wrap_future(job) for job in workers._warmup)), 15)
         with patch("joydance.games.jdnow.workers.asyncio.to_thread", side_effect=AssertionError("local fallback")):
             scores = await asyncio.gather(*(workers.score(*move) for move in args))

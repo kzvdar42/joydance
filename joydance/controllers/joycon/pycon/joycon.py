@@ -2,7 +2,6 @@ import asyncio
 import functools
 import time
 import threading
-from typing import Optional, Tuple
 import math
 import logging
 
@@ -27,14 +26,14 @@ class JoyCon:
 
     vendor_id: int
     product_id: int
-    serial: Optional[str]
+    serial: str | None
     simple_mode: bool
-    color_body: Tuple[int, int, int]
-    color_btn: Tuple[int, int, int]
+    color_body: tuple[int, int, int]
+    color_btn: tuple[int, int, int]
     stick_cal: dict[str, list[int]]
 
     def __init__(
-        self, vendor_id: int, product_id: int, serial: str = None, simple_mode=False,
+        self, vendor_id: int, product_id: int, serial: str | None = None, simple_mode=False,
         *, gyro_shutdown: bool = False,
     ):
         if vendor_id != JOYCON_VENDOR_ID:
@@ -487,8 +486,8 @@ class JoyCon:
                 _joycon_device = hid.Device(vendor_id, product_id, serial)
             else:
                 raise ValueError("Unrecognized HID library implementation. Supported libraries: hidapi or hid")
-        except IOError as e:
-            raise IOError('JoyCon connection failed') from e
+        except OSError as e:
+            raise OSError('JoyCon connection failed') from e
         return _joycon_device
 
     def _close(self):
@@ -708,7 +707,7 @@ class JoyCon:
         timeout=None,
         response_validator=None,
         *, publish_reports=False,
-    ) -> Tuple[bool, bytes]:
+    ) -> tuple[bool, bytes]:
         # Called by setup with the reader paused, or by the reader itself for live settings.
         if timeout is None:
             timeout = self._subcommand_response_timeout
@@ -799,10 +798,10 @@ class JoyCon:
             response_validator=is_matching_spi_flash_read_response,
         )
         if not ack:
-            raise IOError(f"After SPI read @ {address:#06x}: got NACK")
+            raise OSError(f"After SPI read @ {address:#06x}: got NACK")
 
         if report[:2] != b'\x90\x10':
-            raise IOError(f"Something else than the expected ACK was received! {report}")
+            raise OSError(f"Something else than the expected ACK was received! {report}")
         assert report[2:7] == argument, (report[2:5], argument)
 
         return report[7:size + 7]
