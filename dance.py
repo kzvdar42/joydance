@@ -13,6 +13,8 @@ from multiprocessing import freeze_support
 from urllib.parse import urlparse
 
 if __name__ == "__main__":
+    if sys.version_info < (3, 14):
+        sys.exit("JoyDance requires Python 3.14 or newer.")
     # Frozen scoring workers must branch off before importing the web server.
     freeze_support()
 
@@ -626,10 +628,6 @@ if __name__ == "__main__":
         logging_handlers.append(logging.FileHandler(args.logs_filepath))
     logging.basicConfig(handlers=logging_handlers, level=logging_level)
 
-    # Set up global asyncio exception handler
-    loop = asyncio.get_event_loop()
-    loop.set_exception_handler(asyncio_exception_handler)
-
     logger.info("Starting JoyDance application...")
 
     scoring_workers = JDNowScoringWorkers()
@@ -676,10 +674,13 @@ if __name__ == "__main__":
             ]
         )
 
+        loop = asyncio.new_event_loop()
+        loop.set_exception_handler(asyncio_exception_handler)
         web.run_app(
             app,
             host="0.0.0.0",
             port=WEB_PORT,
+            loop=loop,
             print=lambda *args: print("======== Running on http://localhost:32623 ========"),
         )
     except KeyboardInterrupt:

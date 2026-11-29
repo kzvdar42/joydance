@@ -1,5 +1,9 @@
 import asyncio
 import io
+from pathlib import Path
+import runpy
+import sys
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -8,6 +12,20 @@ from joydance.constants import JOYDANCE_VERSION
 
 
 class StartupTests(unittest.IsolatedAsyncioTestCase):
+    def test_main_passes_an_explicit_event_loop_to_the_web_server(self):
+        with (
+            TemporaryDirectory() as directory,
+            patch.object(sys, "argv", [dance.__file__]),
+            patch("joydance.config_handler.get_config_paths", return_value=[str(Path(directory) / "config.cfg")]),
+            patch("aiohttp.web.run_app") as run_app,
+        ):
+            runpy.run_path(dance.__file__, run_name="__main__")
+
+        run_app.assert_called_once()
+        loop = run_app.call_args.kwargs["loop"]
+        self.addCleanup(loop.close)
+        self.assertEqual(loop.get_exception_handler().__name__, "asyncio_exception_handler")
+
     async def test_update_notice_only_reports_newer_versions(self):
         for local, remote, expected in (
             ("1.0.0", "v0.6.0-beta3", False),
