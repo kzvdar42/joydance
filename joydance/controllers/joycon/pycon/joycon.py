@@ -1,5 +1,6 @@
 import asyncio
 import functools
+from struct import Struct
 import time
 import threading
 import math
@@ -14,6 +15,8 @@ from joydance.utils.errors import ControllerConnectionError
 
 
 logger = logging.getLogger(__name__)
+_ACCEL_SAMPLE = Struct("<hhh")
+_ACCEL_SAMPLE_OFFSETS = (13, 25, 37)
 
 
 class JoyCon:
@@ -1163,15 +1166,17 @@ class JoyCon:
         return [sample for report in reports for sample in self.get_accels(report)]
 
     def get_accels(self, input_report=None):
-        if input_report is None:
-            input_report = bytes(self._input_report)
-        accels = []
+        if not input_report:
+            input_report = self._input_report
+        if len(input_report) < _ACCEL_SAMPLE_OFFSETS[-1] + _ACCEL_SAMPLE.size:
+            raise IndexError("Incomplete accelerometer report")
 
-        for idx in range(3):
-            x = self.get_accel_x(input_report, sample_idx=idx)
-            y = self.get_accel_y(input_report, sample_idx=idx)
-            z = self.get_accel_z(input_report, sample_idx=idx)
-            accels.append((x, y, z))
+        sign = 1 if self.is_left() else -1
+        accels = []
+        for offset in _ACCEL_SAMPLE_OFFSETS:
+            x, y, z = _ACCEL_SAMPLE.unpack_from(input_report, offset)
+            accels.append((x * self._ACCEL_COEFF_X, y * self._ACCEL_COEFF_Y * sign,
+                           z * self._ACCEL_COEFF_Z * sign))
 
         return accels
 

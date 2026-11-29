@@ -41,15 +41,18 @@ class AccelerometerPipelineTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(product_id=product_id):
                 controller = self.controller(product_id)
                 controller.set_accel_collection(True)
-                reports = (motion_report(1), motion_report(4), motion_report(4))
+                joycon = controller.joycon
+                joycon.set_accel_calibration((10, -20, 30), (16380, 16400, 16420))
+                reports = (motion_report(-32767), motion_report(32765), motion_report(32765))
                 for report in reports:
-                    controller.joycon._publish_input_report(report)
+                    joycon._publish_input_report(report)
                 expected = [
-                    sample for report in reports
-                    for sample in controller.joycon.get_accels(report)
+                    (joycon.get_accel_x(report, i), joycon.get_accel_y(report, i), joycon.get_accel_z(report, i))
+                    for report in reports for i in range(3)
                 ]
                 self.assertEqual(controller.get_accel_events(), expected)
                 self.assertEqual(controller.get_accel_events(), [])
+                self.assertEqual(joycon.get_accels(), expected[-3:])
 
     def test_reader_toggles_imu_and_queues_only_ready_motion(self):
         controller = self.controller()
