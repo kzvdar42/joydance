@@ -581,7 +581,7 @@ class JustDanceGameAbstract(AbstractGameWrapper, ABC):
                 self.profile_data.get("player_id", "N/A"),
                 message,
             )
-        else:
+        elif logger.isEnabledFor(logging.DEBUG):
             logger.debug(
                 "%s-%s: <<< JD_PhoneUiSetupData (keys: %s)",
                 self.controller.serial,
@@ -734,7 +734,6 @@ class JustDanceGameAbstract(AbstractGameWrapper, ABC):
                         continue
 
                     if self.is_command_allowed(cmd):
-                        logger.debug("%s: >>> %s %s", self.controller.serial, __class, data)
                         await self.send_message(__class, data)
                         if not button_command:
                             next_joystick_repeat_time = time.monotonic() + FRAME_DURATION * 15

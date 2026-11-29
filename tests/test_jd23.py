@@ -422,6 +422,23 @@ class JD23GameTests(unittest.IsolatedAsyncioTestCase):
         for private in ("Private Player", "secret-ticket", "private.example"):
             self.assertNotIn(private, text)
 
+    async def test_motion_is_sent_without_collecting_debug_statistics(self):
+        game = self.make_game()
+        with (
+            patch("joydance.games.jd23.game.logger.isEnabledFor", return_value=False),
+            patch("joydance.games.jd23.game.time",
+                  SimpleNamespace(monotonic=Mock(side_effect=AssertionError("debug motion timing")))),
+        ):
+            game._set_scoring(True)
+            game.accel_data = [(1, 2, 3)] * 11
+            await game.send_accelerometer_data(1)
+            await game.send_accelerometer_data(2)
+            game._set_scoring(False)
+
+        packets = [packet for packet in self.sent(game) if packet["commandName"] == "MotionScoringData"]
+        self.assertEqual(len(packets), 2)
+        self.assertEqual((game._motion_batches, game._motion_samples, game._motion_empty_frames), (0, 0, 0))
+
     async def test_motion_logs_aggregate_successful_batches_and_report_empty_frames_and_stop(self):
         game = self.make_game()
         clock = [100.0]

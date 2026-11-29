@@ -678,13 +678,11 @@ class JoyCon:
             )
 
         report = report.ljust(expected_report_size, b'\x00')
-        logger.debug(
-            "%s: JoyCon writing output report report_id=%s len=%s is_with_rumble=%s",
-            self.serial,
-            command.hex(),
-            len(report),
-            self._rumble_data != JoyCon._RUMBLE_DATA,
-        )
+        if logger.isEnabledFor(logging.DEBUG):
+            logger.debug(
+                "%s: JoyCon writing output report report_id=%s len=%s is_with_rumble=%s",
+                self.serial, command.hex(), len(report), self._rumble_data != JoyCon._RUMBLE_DATA,
+            )
         bytes_written = device.write(report)
         # Windows HIDAPI can return the padded report length for short payloads.
         if bytes_written is not None and bytes_written < len(report):
@@ -747,12 +745,11 @@ class JoyCon:
                         seen_subcmd_replies[response[1]] = seen_subcmd_replies.get(response[1], 0) + 1
                 # Check if response is valid for our request or some "stale" response for other request
                 elif response_validator and not response_validator(response):
-                    logger.debug(
-                        "%s: ignoring stale subcommand response for %s: %s",
-                        self.serial,
-                        subcommand.hex(),
-                        response.hex(),
-                    )
+                    if logger.isEnabledFor(logging.DEBUG):
+                        logger.debug(
+                            "%s: ignoring stale subcommand response for %s: %s",
+                            self.serial, subcommand.hex(), response.hex(),
+                        )
                 else:
                     return response[0] & 0x80, response  # (ack, data)
 

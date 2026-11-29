@@ -161,7 +161,7 @@ class JustDanceGame2023(JustDanceGameAbstract):
         self.should_start_accelerometer = enabled
         self.accel_data.clear()
         self.controller.set_accel_collection(enabled)
-        self._motion_log_time = time.monotonic() if enabled else None
+        self._motion_log_time = time.monotonic() if enabled and logger.isEnabledFor(logging.DEBUG) else None
         logger.debug("%s: JD23+ scoring enabled=%s session=%s",
                      self.controller.serial, enabled, self._scoring_session_id)
 
@@ -306,7 +306,7 @@ class JustDanceGame2023(JustDanceGameAbstract):
             return
         samples, self.accel_data = self.accel_data, []
         generation = self._scoring_session_id
-        if not samples:
+        if not samples and self._motion_log_time is not None:
             self._motion_empty_frames += 1
         for offset in range(0, len(samples), 10):
             vectors = []
@@ -320,12 +320,12 @@ class JustDanceGame2023(JustDanceGameAbstract):
                 {"AccelerometerData": vectors}, separators=(",", ":"), allow_nan=False,
             )})
             if sent:
-                if generation == self._scoring_session_id and self._motion_log_time is not None:
-                    self._motion_batches += 1
-                    self._motion_samples += len(vectors)
-                else:
+                if generation != self._scoring_session_id:
                     logger.debug("%s: JD23+ motion session=%s completed_after_stop batches=1 samples=%s",
                                  self.controller.serial, generation, len(vectors))
+                elif self._motion_log_time is not None:
+                    self._motion_batches += 1
+                    self._motion_samples += len(vectors)
         self._log_motion_summary()
 
     async def _heartbeat(self):

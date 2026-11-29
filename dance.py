@@ -78,7 +78,7 @@ async def update_controllers_info(app):
                 app["controllers_info"][serial].update(controller_info)
                 controllers_info.append((controller, controller_info))
         except Exception as e:
-            logger.error(f"Error initializing {controller.__class__.__name__} {controller.serial}: {e}", exc_info=True)
+            logger.error("Error initializing %s %s: %s", type(controller).__name__, controller.serial, e, exc_info=True)
             continue
 
     current = [(controller, info) for controller, info in controllers_info
@@ -157,7 +157,7 @@ async def connect_controller(app, ws, data) -> None:
         config_handler = app["config_handler"]
         is_valid, error_msg = config_handler.validate_config_with_error(data)
         if not is_valid:
-            logger.error(f"Configuration validation failed: {error_msg}")
+            logger.error("Configuration validation failed: %s", error_msg)
             raise ValueError(f"Configuration validation failed: {error_msg}")
         pairing_code = normalize_pairing_code(pairing_code, pairing_method)
         uses_pairing_code = PAIRING_RULES["methods"][pairing_method]["code"] is not None
@@ -208,12 +208,12 @@ async def connect_controller(app, ws, data) -> None:
                 })
                 app["joydance_connections"][serial] = game_connection
 
-                logger.debug(f"{serial}: connect_controller - starting pair() task")
+                logger.debug("%s: connect_controller - starting pair() task", serial)
                 task = await game_connection.start_pair()
             task.add_done_callback(handle_task_exception)
-            logger.debug(f"{serial}: connect_controller - completed successfully")
+            logger.debug("%s: connect_controller - completed successfully", serial)
     except Exception as e:
-        logger.error(f"Error in connect_controller: {e}", exc_info=True)
+        logger.error("Error in connect_controller: %s", e, exc_info=True)
         raise
 
 
@@ -223,13 +223,13 @@ async def disconnect_controller(app, ws, data):
         serial = data["controller_serial"]
         async with app["joydance_connection_locks"][serial]:
             if serial not in app["joydance_connections"]:
-                logger.warning(f"Attempted to disconnect unknown controller: {serial}")
+                logger.warning("Attempted to disconnect unknown controller: %s", serial)
                 return
             joydance = app["joydance_connections"][serial]
             await joydance.disconnect(should_reconnect=False)
-            logger.debug(f"{serial}: disconnect_controller - completed successfully")
+            logger.debug("%s: disconnect_controller - completed successfully", serial)
     except Exception as e:
-        logger.error(f"Error in disconnect_controller: {e}", exc_info=True)
+        logger.error("Error in disconnect_controller: %s", e, exc_info=True)
         raise
 
 
@@ -443,7 +443,7 @@ async def ws_send_response(ws, cmd, data):
     if not ws.closed:
         await ws.send_json(resp)
     else:
-        logger.warning(f"Attempted to send to a closed websocket. CMD: {cmd}")
+        logger.warning("Attempted to send to a closed websocket. CMD: %s", cmd)
 
 
 async def ws_broadcast_response(app, cmd, data):
@@ -462,10 +462,10 @@ async def toggle_rumble(app, ws, data):
             raise ValueError("Invalid rumble setting.")
         serial = data.get("controller_serial")
         enabled = data["enabled"]
-        logger.debug(f"toggle_rumble: serial={serial}, enabled={enabled}")
+        logger.debug("toggle_rumble: serial=%s, enabled=%s", serial, enabled)
 
         if not isinstance(serial, str) or serial not in app["controllers"]:
-            logger.warning(f"Attempted to toggle rumble for unknown controller: {serial}")
+            logger.warning("Attempted to toggle rumble for unknown controller: %s", serial)
             return
 
         target = app["joydance_connections"].get(serial, app["controllers"][serial])
@@ -475,9 +475,9 @@ async def toggle_rumble(app, ws, data):
             app["controllers_info"][serial]["rumble_enabled"] = enabled
             # Send update to client
             await ws_broadcast_response(app, WsCommand.UPDATE_CONTROLLER_STATE, app["controllers_info"][serial])
-        logger.debug(f"{serial}: toggle_rumble - completed successfully")
+        logger.debug("%s: toggle_rumble - completed successfully", serial)
     except Exception as e:
-        logger.error(f"Error in toggle_rumble: {e}", exc_info=True)
+        logger.error("Error in toggle_rumble: %s", e, exc_info=True)
         raise
 
 
@@ -556,7 +556,7 @@ async def websocket_handler(request):
                             result["error"] = str(error)
                         await ws_send_response(ws, cmd, result)
                     else:
-                        logger.warning(f"Unknown command: {cmd}")
+                        logger.warning("Unknown command: %s", cmd)
                 except Exception as e:
                     logger.error("Error handling command %s: %s", cmd, e, exc_info=True)
                     # Send error response to client

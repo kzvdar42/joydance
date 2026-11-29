@@ -223,7 +223,7 @@ class JustDanceGameV1(JustDanceGameAbstract):
     async def connect_ws(self):
         if not self.pairing_url.startswith("ws://"):
             logger.warning(
-                f"{self.controller.serial}: V1 connect_ws expects ws:// pairing_url, got {self.pairing_url}"
+                "%s: V1 connect_ws expects ws:// pairing_url, got %s", self.controller.serial, self.pairing_url,
             )
 
         subprotocol = WS_SUBPROTOCOLS[WsSubprotocolVersion.V1]

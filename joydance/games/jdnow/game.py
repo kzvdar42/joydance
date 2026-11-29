@@ -369,7 +369,7 @@ class JustDanceGameNow(JustDanceGameAbstract):
         except (KeyError, TypeError, ValueError, RecursionError) as error:
             raise GameConnectionError("Invalid JDN command.", should_reconnect=False) from error
         self._last_received = time.monotonic()
-        if name not in {"ping", "sync"}:
+        if name not in {"ping", "sync"} and logger.isEnabledFor(logging.DEBUG):
             logger.debug("%s: JDN <<< command=%s fields=%s", self.controller.serial, name, sorted(message))
         if name == "ping":
             await self.send_message("pong")

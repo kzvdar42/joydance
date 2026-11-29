@@ -235,7 +235,8 @@ class JustDanceGameV2(JustDanceGameAbstract):
 
             subprotocol = WS_SUBPROTOCOLS[WsSubprotocolVersion.V2]
             logger.debug(
-                f"{self.controller.serial}: V2 connecting to {self.pairing_url} with subprotocol {subprotocol}, server_hostname: {server_hostname}"
+                "%s: V2 connecting to %s with subprotocol %s, server_hostname: %s",
+                self.controller.serial, self.pairing_url, subprotocol, server_hostname,
             )
             async with connect(
                 self.pairing_url,
