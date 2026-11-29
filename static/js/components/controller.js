@@ -33,12 +33,13 @@ const PairingState = {
 }
 
 const PairingStateMessage = {
-    [PairingState.IDLE]: 'Idle',
-    [PairingState.GETTING_TOKEN]: 'Getting auth token...',
-    [PairingState.PAIRING]: 'Sending pairing code...',
-    [PairingState.CONNECTING]: 'Connecting with console...',
-    [PairingState.CONNECTED]: 'Connected!',
-    [PairingState.DISCONNECTED]: 'Disconnected',
+    [PairingState.IDLE]: 'Ready to connect',
+    [PairingState.GETTING_TOKEN]: 'Connecting to game…',
+    [PairingState.PAIRING]: 'Connecting to game…',
+    [PairingState.CONNECTING]: 'Connecting to game…',
+    [PairingState.CONNECTED]: 'Connected to game',
+    [PairingState.DISCONNECTING]: 'Disconnecting from game…',
+    [PairingState.DISCONNECTED]: 'Ready to connect',
 
     [PairingState.ERROR_CONTROLLER]: 'Controller problem!',
     [PairingState.ERROR_CONNECTION]: 'Couldn\'t get auth token!',
@@ -54,6 +55,7 @@ class Controller extends Component {
 
         this.connect = this.connect.bind(this)
         this.disconnect = this.disconnect.bind(this)
+        this.remove = this.remove.bind(this)
         this.onStateUpdated = this.onStateUpdated.bind(this)
         this.onPlayerRenamed = this.onPlayerRenamed.bind(this)
         this.toggleRumble = this.toggleRumble.bind(this)
@@ -104,6 +106,10 @@ class Controller extends Component {
         window.mitty.emit('req_' + WsCommand.DISCONNECT_CONTROLLER, this.props.controller.serial)
     }
 
+    remove() {
+        window.mitty.emit('req_' + WsCommand.REMOVE_CONTROLLER, this.props.controller.serial)
+    }
+
     async signIn() {
         this.setState({signingIn: true, signInFeedback: null})
         try {
@@ -133,7 +139,7 @@ class Controller extends Component {
         }
 
         const state = data['state']
-        if (PairingStateMessage.hasOwnProperty(state)) {
+        if (PairingStateMessage.hasOwnProperty(state) || typeof data.pc_reconnecting === 'boolean') {
             this.setState(({ controller }) => ({
                 controller: { ...controller, ...data },
             }))
@@ -147,17 +153,31 @@ class Controller extends Component {
     }
 
     render(props, { controller, playerName, songQuery, showSongResults, signingIn, signInFeedback }) {
-        const { name, state, connection_requested, pairing_code, battery_level, rumble_enabled, player_name, player_id, player_color, player_image, skin_image, additional_message, is_main_player, error_details } = controller
+        const { name, state, pc_reconnecting, game_reconnecting, connection_requested, pairing_code, battery_level, rumble_enabled, player_name, player_id, player_color, player_image, skin_image, additional_message, is_main_player, error_details } = controller
         const controllerState = state
-        const stateMessage = controllerState >= PairingState.ERROR_CONTROLLER && error_details
-            ? error_details : PairingStateMessage[controllerState]
+        let stateMessage = PairingStateMessage[controllerState]
+        let status = 'idle'
+        if (pc_reconnecting) {
+            stateMessage = 'Reconnecting to PC…'
+            status = 'pc-reconnecting'
+        } else if (controllerState === PairingState.CONNECTED) {
+            status = 'connected'
+        } else if (game_reconnecting) {
+            stateMessage = 'Reconnecting to game…'
+            status = 'game-connecting'
+        } else if (controllerState >= PairingState.ERROR_CONTROLLER) {
+            stateMessage = error_details || stateMessage
+            status = 'error'
+        } else if (controllerState >= PairingState.GETTING_TOKEN && controllerState <= PairingState.CONNECTING) {
+            status = 'game-connecting'
+        }
 
         const batteryLevel = BATTERY_LEVEL[battery_level]
         const songs = showSongResults ? controller.song_search_results || [] : []
         const total = showSongResults ? controller.song_search_total : null
         const searchFeedback = showSongResults && controller.song_search_feedback
         const renameFeedback = controller.player_rename_feedback
-        const canRename = controllerState == PairingState.CONNECTED && controller.supports_player_rename
+        const canRename = !pc_reconnecting && controllerState == PairingState.CONNECTED && controller.supports_player_rename
         let searchStatus = ''
         if (total === 0) {
             searchStatus = 'No songs match. Try another title or artist.'
@@ -173,10 +193,11 @@ class Controller extends Component {
                     <div class="controller-device"><${ControllerIcon} ...${controller} /></div>
                     <div class="controller-info">
                         <div class="controller-name">
-                            <span>${name}</span><span class="battery-level ${batteryLevel}">${SVG_BATTERY_LEVEL}</span>
+                            <span>${name}</span>${!pc_reconnecting && html`<span class="battery-level ${batteryLevel}">${SVG_BATTERY_LEVEL}</span>`}
                         </div>
-                        <div class="controller-state">${stateMessage}</div>
-                        ${player_name && html`
+                        <div class="controller-state" data-status=${status} role="status"
+                            title=${game_reconnecting && !pc_reconnecting ? error_details : undefined}>${stateMessage}</div>
+                        ${!pc_reconnecting && player_name && html`
                             <div class="player-info">
                                 ${Array.isArray(player_color) && player_color.length === 4 && html`
                                     <span class="player-color" style="background-color: rgba(${player_color[0]}, ${player_color[1]}, ${player_color[2]}, ${player_color[3]})"></span>
@@ -187,36 +208,40 @@ class Controller extends Component {
                             </div>
                         `}
                     </div>
-                    ${pairing_code && html`<span class="pairing-code">${pairing_code}</span>`}
+                    ${!pc_reconnecting && pairing_code && html`<span class="pairing-code">${pairing_code}</span>`}
                     <div class="controller-actions">
-                        ${controllerState == PairingState.CONNECTED && html`
-                            <button type="button" onClick=${this.disconnect} class="pure-button pure-button-error">Disconnect</button>
-                        `}
-                        ${connection_requested && controllerState != PairingState.CONNECTED && html`
-                            <button type="button" onClick=${this.disconnect} class="pure-button pure-button-error">Stop</button>
-                        `}
-                        ${!connection_requested && controllerState != PairingState.CONNECTED && html`
-                            <button type="button" onClick=${this.connect} disabled=${signingIn}
-                                class="pure-button pure-button-primary controller-connect-button">Connect</button>
-                        `}
-                        <div class="controller-utility-actions">
-                            <button type="button" onClick=${this.toggleRumble}
-                                class="pure-button icon-button controller-rumble-button"
-                                aria-label=${`${name} rumble`} aria-pressed=${Boolean(rumble_enabled)} title=${rumble_enabled ? 'Rumble on' : 'Rumble off'}>
-                                <${ActionIcon} name=${rumble_enabled ? 'rumble' : 'rumble-off'} />
-                            </button>
-                            ${controller.motion_settings && html`
-                                <button type="button" class="pure-button icon-button controller-settings-button" aria-haspopup="dialog"
-                                    aria-label=${`${name} settings`} title="Settings"
-                                    onClick=${() => this.settings.open()}><${ActionIcon} name="settings" /></button>
+                        ${pc_reconnecting ? html`
+                            <button type="button" class="pure-button pure-button-error" onClick=${this.remove}>Remove</button>
+                        ` : html`
+                            ${controllerState == PairingState.CONNECTED && html`
+                                <button type="button" onClick=${this.disconnect} class="pure-button pure-button-error">Disconnect</button>
                             `}
-                        </div>
+                            ${connection_requested && controllerState != PairingState.CONNECTED && html`
+                                <button type="button" onClick=${this.disconnect} class="pure-button pure-button-error">Stop</button>
+                            `}
+                            ${!connection_requested && controllerState != PairingState.CONNECTED && html`
+                                <button type="button" onClick=${this.connect} disabled=${signingIn}
+                                    class="pure-button pure-button-primary controller-connect-button">Connect</button>
+                            `}
+                            <div class="controller-utility-actions">
+                                <button type="button" onClick=${this.toggleRumble}
+                                    class="pure-button icon-button controller-rumble-button"
+                                    aria-label=${`${name} rumble`} aria-pressed=${Boolean(rumble_enabled)} title=${rumble_enabled ? 'Rumble on' : 'Rumble off'}>
+                                    <${ActionIcon} name=${rumble_enabled ? 'rumble' : 'rumble-off'} />
+                                </button>
+                                ${controller.motion_settings && html`
+                                    <button type="button" class="pure-button icon-button controller-settings-button" aria-haspopup="dialog"
+                                        aria-label=${`${name} settings`} title="Settings"
+                                        onClick=${() => this.settings.open()}><${ActionIcon} name="settings" /></button>
+                                `}
+                            </div>
+                        `}
                     </div>
                 </div>
-                ${controller.motion_settings && html`
+                ${!pc_reconnecting && controller.motion_settings && html`
                     <${ControllerSettings} controller=${controller} ref=${settings => this.settings = settings} />
                 `}
-                ${props.jdnow && !connection_requested && controllerState !== PairingState.CONNECTED && html`
+                ${!pc_reconnecting && props.jdnow && !connection_requested && controllerState !== PairingState.CONNECTED && html`
                     <div class="pure-form controller-tools">
                         <label>JDNow profile
                             <select value=${this.selectedGuest()} disabled=${signingIn} aria-busy=${signingIn}
@@ -244,7 +269,7 @@ class Controller extends Component {
                         <p class="controller-field-status" role=${signInFeedback.error ? 'alert' : 'status'}>${signInFeedback.text}</p>
                     `}
                 `}
-                ${(canRename || renameFeedback?.error) && html`
+                ${!pc_reconnecting && (canRename || renameFeedback?.error) && html`
                     <section aria-label="Player rename">
                         ${canRename && html`<form class="pure-form controller-tools" onSubmit=${event => {
                             event.preventDefault()
@@ -263,7 +288,7 @@ class Controller extends Component {
                         `}
                     </section>
                 `}
-                ${controllerState == PairingState.CONNECTED && controller.supports_song_search && html`
+                ${!pc_reconnecting && controllerState == PairingState.CONNECTED && controller.supports_song_search && html`
                     <section aria-label="Song search">
                         <form class="pure-form controller-tools" onSubmit=${event => {
                             event.preventDefault()
@@ -356,16 +381,12 @@ export class Controllers extends Component {
 
     componentDidMount() {
         window.mitty.on('ws_disconnected', this.finishRefresh)
-    }
-
-    componentDidUpdate(prevProps) {
-        if (this.state.isRefreshing && prevProps.controllers !== this.props.controllers) {
-            this.finishRefresh()
-        }
+        window.mitty.on('resp_' + WsCommand.GET_CONTROLLER_LIST, this.finishRefresh)
     }
 
     componentWillUnmount() {
         window.mitty.off('ws_disconnected', this.finishRefresh)
+        window.mitty.off('resp_' + WsCommand.GET_CONTROLLER_LIST, this.finishRefresh)
     }
 
     render(props, state) {

@@ -401,7 +401,8 @@ class ConnectionLifecycleTests(unittest.IsolatedAsyncioTestCase):
 
                 controller.set_player_led.assert_awaited_once_with(0, flash=True)
                 self.assertTrue(close_finished.is_set())
-                expected_state = {"state": PairingState.DISCONNECTED.value, "connection_requested": True}
+                expected_state = {"state": PairingState.DISCONNECTED.value, "connection_requested": True,
+                                  "game_reconnecting": True}
                 if game_class is JustDanceGameV1:
                     expected_state["is_main_player"] = False
                 on_state_changed.assert_awaited_once_with(
@@ -453,7 +454,7 @@ class ConnectionLifecycleTests(unittest.IsolatedAsyncioTestCase):
         controller.set_player_led.assert_awaited_once_with(0, flash=True)
         on_state_changed.assert_awaited_once_with(
             controller.serial,
-            {"state": PairingState.DISCONNECTED.value, "connection_requested": False},
+            {"state": PairingState.DISCONNECTED.value, "connection_requested": False, "game_reconnecting": False},
         )
 
     async def test_repeated_cancellation_does_not_interrupt_disconnect_cleanup(self):
@@ -493,7 +494,7 @@ class ConnectionLifecycleTests(unittest.IsolatedAsyncioTestCase):
         controller.set_player_led.assert_awaited_once_with(0, flash=True)
         on_state_changed.assert_awaited_once_with(
             controller.serial,
-            {"state": PairingState.DISCONNECTED.value, "connection_requested": False},
+            {"state": PairingState.DISCONNECTED.value, "connection_requested": False, "game_reconnecting": False},
         )
 
     async def test_cancelled_hid_setup_stops_worker_and_closes_device(self):

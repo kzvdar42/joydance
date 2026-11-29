@@ -418,6 +418,7 @@ class JustDanceGameAbstract(AbstractGameWrapper, ABC):
             and not self.reconnection_task
             and (was_connected or had_ws or error_state is not None or not self.controller.is_connected())
         )
+        self._state["game_reconnecting"] = should_reconnect and (start_reconnecting or self.reconnection_task is not None)
 
         # Finish closing and notifying even if the owning connection loop is cancelled.
         cleanup = asyncio.create_task(

@@ -129,12 +129,29 @@ button, input, select, textarea,
 }
 
 .controllers .controllers-wrapper .controllers-list .controller-info .controller-state {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
     margin-top: 3px;
     color: #a6a6a6;
     font-size: 14px;
     line-height: 16px;
     text-align: left;
 }
+
+.controller-state::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    flex: 0 0 7px;
+    border-radius: 50%;
+    background: var(--controller-status-color, #96939e);
+}
+
+.controller-state[data-status="game-connecting"] { --controller-status-color: #90caf9; }
+.controller-state[data-status="connected"] { --controller-status-color: #8cdda6; }
+.controller-state[data-status="pc-reconnecting"] { --controller-status-color: #efba60; }
+.controller-state[data-status="error"] { --controller-status-color: #ff9a96; }
 
 .connection-code-digits,
 .controllers-list .pairing-code {

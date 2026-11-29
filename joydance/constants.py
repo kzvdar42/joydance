@@ -47,6 +47,7 @@ class WsCommand(Enum):
     GET_CONTROLLER_LIST = "get_controller_list"
     CONNECT_CONTROLLER = "connect_controller"
     DISCONNECT_CONTROLLER = "disconnect_controller"
+    REMOVE_CONTROLLER = "remove_controller"
     UPDATE_CONTROLLER_STATE = "update_controller_state"
     SEARCH_INPUT = "search_input"
     SELECT_SONG = "select_song"

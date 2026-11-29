@@ -123,10 +123,10 @@ assert.deepEqual(JSON.parse(JSON.stringify(emitted)), [
 assert(nodes(tree).some(node => node?.props?.class === 'player-color' && node.props.style.includes('rgba(0, 200, 255, 1)')));
 card.state.controller = {...controllerData, song_search_total:42};
 tree = card.render(card.props, card.state);
-assert.equal(nodes(tree).find(node => node?.props?.role === 'status').props.children, 'Showing 1 of 42 songs');
+assert.equal(nodes(tree).find(node => node?.type === 'p' && node.props.role === 'status').props.children, 'Showing 1 of 42 songs');
 card.state.controller = {...controllerData, song_search_total:0, song_search_results:[]};
 tree = card.render(card.props, card.state);
-assert.equal(nodes(tree).find(node => node?.props?.role === 'status').props.children, 'No songs match. Try another title or artist.');
+assert.equal(nodes(tree).find(node => node?.type === 'p' && node.props.role === 'status').props.children, 'No songs match. Try another title or artist.');
 assert(!nodes(tree).some(node => node?.props?.class === 'controller-song-results'));
 card.state.controller = {...controllerData, song_search_enabled:false};
 tree = card.render(card.props, card.state);

@@ -21,6 +21,106 @@ from joydance.games.jdnow.game import JustDanceGameNow
 
 
 class BrowserUpdateTests(unittest.IsolatedAsyncioTestCase):
+    async def test_slow_expiry_cleanup_does_not_delay_other_controller_updates(self):
+        first = JoyConWrapper(JOYCON_VENDOR_ID, JOYCON_L_PRODUCT_ID, "first")
+        second = JoyConWrapper(JOYCON_VENDOR_ID, JOYCON_L_PRODUCT_ID, "second")
+        self.addCleanup(first.close)
+        self.addCleanup(second.close)
+        second.joycon.is_connected.set()
+        cleanup_started = asyncio.Event()
+        release_cleanup = asyncio.Event()
+        updates = asyncio.Queue()
+
+        async def disconnect(*, should_reconnect):
+            self.assertFalse(should_reconnect)
+            cleanup_started.set()
+            await release_cleanup.wait()
+
+        async def broadcast(app, command, data):
+            await updates.put((command, data))
+
+        app = {"controllers": {"first": first, "second": second},
+               "controllers_info": {"first": {}, "second": {}},
+               "joydance_connections": {"first": SimpleNamespace(disconnect=disconnect)},
+               "joydance_connection_locks": defaultdict(asyncio.Lock)}
+
+        with (patch.object(dance, "PC_CONNECTION_CHECK_INTERVAL", 0.005),
+              patch.object(dance, "PC_RECONNECT_TIMEOUT", 0.05),
+              patch.object(dance, "ws_broadcast_response", broadcast)):
+            monitor = asyncio.create_task(dance.monitor_controller_connections(app))
+            try:
+                self.assertEqual(await asyncio.wait_for(updates.get(), 2), (
+                    WsCommand.UPDATE_CONTROLLER_STATE, {"serial": "first", "pc_reconnecting": True},
+                ))
+                await asyncio.wait_for(cleanup_started.wait(), 2)
+                second.joycon.is_connected.clear()
+                self.assertEqual(await asyncio.wait_for(updates.get(), 2), (
+                    WsCommand.UPDATE_CONTROLLER_STATE, {"serial": "second", "pc_reconnecting": True},
+                ))
+                self.assertEqual(await asyncio.wait_for(updates.get(), 2), (
+                    WsCommand.REMOVE_CONTROLLER, {"serial": "second"},
+                ))
+                self.assertIn("first", app["controllers"])
+                release_cleanup.set()
+                self.assertEqual(await asyncio.wait_for(updates.get(), 2), (
+                    WsCommand.REMOVE_CONTROLLER, {"serial": "first"},
+                ))
+            finally:
+                release_cleanup.set()
+                monitor.cancel()
+                await asyncio.gather(monitor, return_exceptions=True)
+
+    async def test_pc_recovery_remove_and_expiry_are_broadcast_to_all_browsers(self):
+        controller = JoyConWrapper(JOYCON_VENDOR_ID, JOYCON_L_PRODUCT_ID, "left")
+        expiring = JoyConWrapper(JOYCON_VENDOR_ID, JOYCON_L_PRODUCT_ID, "offline")
+        self.addCleanup(controller.close)
+        self.addCleanup(expiring.close)
+        controller.joycon.is_connected.set()
+        reconnect = asyncio.get_running_loop().create_future()
+        controller.joycon._reconnect_future = reconnect
+        game = SimpleNamespace(disconnect=AsyncMock())
+        app = web.Application()
+        app.update({"controllers": {"left": controller}, "controllers_info": {"left": {"state": 4}},
+                    "joydance_connections": {"left": game}, "joydance_connection_locks": defaultdict(asyncio.Lock),
+                    "websockets": set()})
+        app.router.add_get("/ws", dance.websocket_handler)
+        app.cleanup_ctx.append(dance.controller_connection_monitor)
+        client = TestClient(TestServer(app))
+        await client.start_server()
+        self.addAsyncCleanup(client.close)
+        first, second = await client.ws_connect("/ws"), await client.ws_connect("/ws")
+
+        async def expect(cmd, data):
+            for browser in (first, second):
+                self.assertEqual(await browser.receive_json(timeout=2), {"cmd": "resp_" + cmd, "data": data})
+
+        with (patch.object(dance, "PC_CONNECTION_CHECK_INTERVAL", 0.01),
+              patch.object(dance, "PC_RECONNECT_TIMEOUT", 0.5)):
+            controller.joycon.is_connected.clear()
+            app["controllers_info"]["left"]["pc_reconnecting"] = True
+            await expect("update_controller_state", {"serial": "left", "pc_reconnecting": True})
+            controller.joycon.is_connected.set()
+            app["controllers_info"]["left"]["pc_reconnecting"] = False
+            await expect("update_controller_state", {"serial": "left", "pc_reconnecting": False})
+            game.disconnect.assert_not_awaited()
+
+            controller.joycon.is_connected.clear()
+            await expect("update_controller_state", {"serial": "left", "pc_reconnecting": True})
+            await first.send_json({"cmd": "remove_controller", "data": {"controller_serial": "left"}})
+            await expect("remove_controller", {"serial": "left"})
+            self.assertTrue(reconnect.cancelled())
+            game.disconnect.assert_awaited_once_with(should_reconnect=False)
+            self.assertEqual(app["joydance_connections"], {})
+            self.assertEqual(app["controllers"], {})
+            self.assertEqual(app["controllers_info"], {})
+
+            app["controllers"]["offline"] = expiring
+            app["controllers_info"]["offline"] = {"state": 0}
+            await expect("update_controller_state", {"serial": "offline", "pc_reconnecting": True})
+            await expect("remove_controller", {"serial": "offline"})
+            self.assertEqual(app["controllers"], {})
+            self.assertEqual(app["controllers_info"], {})
+
     async def test_rumble_can_be_toggled_before_pairing_and_keeps_state_on_refresh(self):
         controller = JoyConWrapper(JOYCON_VENDOR_ID, JOYCON_L_PRODUCT_ID, "rumble-test")
         self.addCleanup(controller.close)

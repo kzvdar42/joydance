@@ -38,6 +38,9 @@ class App extends Component {
             if (data.error) alert(data.error)
         })
         window.mitty.on('req_' + WsCommand.DISCONNECT_CONTROLLER, this.requestDisconnectController)
+        window.mitty.on('req_' + WsCommand.REMOVE_CONTROLLER, serial => {
+            this.sendRequest(WsCommand.REMOVE_CONTROLLER, {controller_serial: serial})
+        })
         window.mitty.on('req_' + WsCommand.SEARCH_INPUT, this.handleSearchInput)
         window.mitty.on('req_' + WsCommand.SELECT_SONG, data => this.sendRequest(WsCommand.SELECT_SONG, data))
         window.mitty.on('req_' + WsCommand.RENAME_PLAYER, data => this.sendRequest(WsCommand.RENAME_PLAYER, data))
@@ -148,6 +151,13 @@ class App extends Component {
                     that.setState({
                         controllers: msg['data'],
                     })
+                    window.mitty.emit(cmd, msg['data'])
+                    break
+                case WsCommand.REMOVE_CONTROLLER:
+                    if (msg.data.error) alert(msg.data.error)
+                    else that.setState(({controllers}) => ({
+                        controllers: controllers.filter(controller => controller.serial !== msg.data.serial),
+                    }))
                     break
                 case WsCommand.SHOW_SEARCH:
                     console.log('SHOW_SEARCH', msg['data'])

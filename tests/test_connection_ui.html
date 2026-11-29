@@ -23,7 +23,7 @@ try {
     check(document.querySelector('.controllers-list button').textContent === 'Connect', 'Permanent failures must allow a fresh connection');
     update({state:4,connection_requested:true,error_details:null});
     await settle();
-    check(document.querySelector('.controller-state').textContent === 'Connected!', 'Successful recovery must clear the old error');
+    check(document.querySelector('.controller-state').textContent === 'Connected to game', 'Successful recovery must clear the old error');
     check(document.querySelector('.controller-actions > button').textContent === 'Disconnect', 'The recovered controller must show its normal controls');
     document.body.prepend(Object.assign(document.createElement('p'), {id:'result',textContent:'PASS: connection errors show their reasons, retries can be stopped, and recovery clears old errors.'}));
 } catch (error) {

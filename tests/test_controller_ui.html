@@ -210,7 +210,7 @@ try {
     reply(connectedControllers);
     await settle();
     check(document.querySelector('.controller-pro').closest('li') === proRow, 'Refresh must reuse the existing controller row');
-    check(proRow.querySelector('.controller-state').textContent === 'Connected!', 'Fresh lists must update existing row status');
+    check(proRow.querySelector('.controller-state').textContent === 'Connected to game', 'Fresh lists must update existing row status');
     checkActionsLayout(proRow);
     check(proRow.querySelector('.controller-rumble-button').getAttribute('aria-pressed') === 'true', 'Fresh lists must update action buttons');
     check(proRow.querySelector('svg path').getAttribute('fill') === '#83ceb5' && proRow.querySelector('.battery-level').classList.contains('critical'), 'Fresh lists must update colors and battery');
@@ -227,12 +227,30 @@ try {
     check(!proRow.querySelector('.player-role'), 'Disconnected controllers must not show Main');
     reply(controllers);
     await settle();
-    check(proRow.querySelector('.controller-state').textContent === 'Idle' && !proRow.querySelector('.player-info'), 'New snapshots must clear omitted player details and restore Idle');
+    check(proRow.querySelector('.controller-state').textContent === 'Ready to connect' && !proRow.querySelector('.player-info'), 'New snapshots must clear omitted player details and restore the ready status');
     window.testSocket.onmessage({data:JSON.stringify({cmd:updateEvent,data:{...controllers[2],state:4,rumble_enabled:true}})});
     await settle();
     window.mitty.emit('update_code', '654321');
     await settle();
-    check(proRow.querySelector('.controller-state').textContent === 'Connected!', 'Unrelated parent updates must preserve live controller state');
+    check(proRow.querySelector('.controller-state').textContent === 'Connected to game', 'Unrelated parent updates must preserve live controller state');
+    window.mitty.emit(updateEvent, {serial:'pro',state:10,game_reconnecting:true,connection_requested:true});
+    await settle();
+    const proStatus = proRow.querySelector('.controller-state');
+    check(proStatus.textContent === 'Reconnecting to game…' &&
+        getComputedStyle(proStatus, '::before').backgroundColor === 'rgb(144, 202, 249)', 'A game retry must use the blue status');
+    window.mitty.emit(updateEvent, {serial:'pro',pc_reconnecting:true});
+    await settle();
+    check(proStatus.textContent === 'Reconnecting to PC…' &&
+        getComputedStyle(proStatus, '::before').backgroundColor === 'rgb(239, 186, 96)', 'A PC retry must take priority and use the amber status');
+    const offlineActions = proRow.querySelectorAll('.controller-actions button');
+    check(offlineActions.length === 1 && offlineActions[0].textContent === 'Remove', 'Only Remove must appear during a PC retry');
+    offlineActions[0].click();
+    check(sent.at(-1).cmd === WsCommand.REMOVE_CONTROLLER && sent.at(-1).data.controller_serial === 'pro',
+        'Remove must ask the server to release the controller');
+    window.testSocket.onmessage({data:JSON.stringify({cmd:'resp_remove_controller',data:{serial:'pro'}})});
+    await settle();
+    check(!document.querySelector('.controller-pro') && document.querySelectorAll('.controllers-list > li').length === 2,
+        'Removal must clear only the affected controller');
     reply(controllers);
     await settle();
 
@@ -255,7 +273,7 @@ try {
     window.mitty.emit(updateEvent, {...controllers[2],state:4,rumble_enabled:true,color:'#83ceb5'});
     await settle();
     check(document.querySelector('.controller-pro path').getAttribute('fill') === '#83ceb5', 'Extracted icon must receive updated colors');
-    proRow.querySelector('.controller-rumble-button').click();
+    document.querySelector('.controller-pro').closest('li').querySelector('.controller-rumble-button').click();
     check(sent.at(-1).cmd === WsCommand.TOGGLE_RUMBLE && sent.at(-1).data.enabled === false, 'Row actions must still work');
 
     refresh().click();
@@ -297,7 +315,7 @@ try {
         check(document.querySelectorAll('.controllers-list li').length === 3, 'Old socket messages must be ignored');
         reply(connectedControllers);
         await settle();
-        check(document.querySelector('.controller-pro').closest('li').querySelector('.controller-state').textContent === 'Connected!', 'The list received after browser reconnection must update existing rows');
+        check(document.querySelector('.controller-pro').closest('li').querySelector('.controller-state').textContent === 'Connected to game', 'The list received after browser reconnection must update existing rows');
         window.testSocket.close();
         check(retries.size === 1, 'Current socket close must schedule recovery');
         await settle();

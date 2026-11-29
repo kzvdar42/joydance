@@ -29,6 +29,8 @@ class AbstractGameWrapper(ABC):
 
     async def on_state_changed(self, state):  # pylint: disable=method-hidden
         self._state.update(state)
+        if state.get("state") == PairingState.CONNECTED.value:
+            self._state["game_reconnecting"] = False
         await self._on_state_changed(self.controller.serial, self._state)
 
     async def on_game_message(self, message):  # pylint: disable=method-hidden
