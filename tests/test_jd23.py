@@ -13,8 +13,9 @@ from unittest.mock import AsyncMock, MagicMock, Mock, patch
 import uuid
 
 import aiohttp
-from aioquic.asyncio import connect, serve
+from aioquic.asyncio import QuicConnectionProtocol, connect, serve
 from aioquic.quic.configuration import QuicConfiguration
+from aioquic.quic.events import StreamDataReceived
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -542,6 +543,26 @@ def certificate():
 
 
 class HarbourQuicTests(unittest.IsolatedAsyncioTestCase):
+    async def test_peer_reset_aborts_game_session(self):
+        class ResetOnHello(QuicConnectionProtocol):
+            def quic_event_received(self, event):
+                if isinstance(event, StreamDataReceived) and event.data:
+                    self.quic_connection.reset_stream(event.stream_id, error_code=42)
+                    self.transmit()
+
+        key, cert = certificate()
+        config = QuicConfiguration(is_client=False, alpn_protocols=["ubisoft.harbour.keel/1.0"])
+        config.certificate, config.private_key = cert, key
+        server = await serve("127.0.0.1", 0, configuration=config, create_protocol=ResetOnHello)
+        self.addCleanup(server.close)
+        game = JD23GameTests.make_game(self)
+        game.console_endpoint = ("127.0.0.1", server._transport.get_extra_info("sockname")[1])
+
+        with patch("joydance.games.jd23.game.ROOT_CA", cert.public_bytes(Encoding.PEM)):
+            with self.assertRaisesRegex(GameConnectionError, "reset by peer with error code 42"):
+                await asyncio.wait_for(game.connect_ws(), 3)
+        self.assertIs(game.ws.state, State.CLOSED)
+
     async def test_game_session_handshake_motion_and_manual_disconnect_over_real_quic(self):
         key, cert = certificate()
         config = QuicConfiguration(is_client=False, alpn_protocols=["ubisoft.harbour.keel/1.0"])

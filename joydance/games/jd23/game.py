@@ -92,7 +92,7 @@ class JustDanceGame2023(JustDanceGameAbstract):
             is_client=True, alpn_protocols=["ubisoft.harbour.keel/1.0"],
             supported_versions=[QuicProtocolVersion.VERSION_1],
             connection_id_length=16,  # Match Harbour; JD26 ignores the default eight-byte IDs.
-            cipher_suites=[CipherSuite.AES_128_GCM_SHA256, CipherSuite.AES_256_GCM_SHA384],
+            cipher_suites=[CipherSuite.TLS_AES_128_GCM_SHA256, CipherSuite.TLS_AES_256_GCM_SHA384],
             verify_mode=ssl.CERT_REQUIRED, cadata=ROOT_CA, idle_timeout=300,
         )
         async with connect(*self.console_endpoint, configuration=configuration,
@@ -108,6 +108,8 @@ class JustDanceGame2023(JustDanceGameAbstract):
             self.ws = connection
             try:
                 await self.run_connection_tasks()
+            except ConnectionResetError as error:
+                raise GameConnectionError(str(error)) from error
             finally:
                 await connection.close()
 

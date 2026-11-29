@@ -3,7 +3,6 @@ import asyncio
 import struct
 
 from aioquic.asyncio import QuicConnectionProtocol
-from aioquic.quic.events import StreamReset
 from websockets.protocol import State
 
 from joydance.utils import GameConnectionError
@@ -13,15 +12,8 @@ class HarbourProtocol(QuicConnectionProtocol):
     def connect(self, addr, transmit=True):
         # The APK trusts its console CA; certificates do not name the console's LAN IP.
         # Set configuration before TLS starts so a QUIC Retry keeps the same policy.
-        self._quic.configuration.server_name = None
+        self.quic_connection.configuration.server_name = None
         super().connect(addr, transmit=transmit)
-
-    def quic_event_received(self, event):
-        if isinstance(event, StreamReset) and event.stream_id in self._stream_readers:
-            self._stream_readers[event.stream_id].set_exception(
-                GameConnectionError("The game reset the Harbour stream.")
-            )
-        super().quic_event_received(event)
 
 
 class HarbourConnection:
