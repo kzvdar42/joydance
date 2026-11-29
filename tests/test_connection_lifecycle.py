@@ -204,9 +204,12 @@ class ConnectionLifecycleTests(unittest.IsolatedAsyncioTestCase):
                 task.cancel()
                 await asyncio.gather(task, return_exceptions=True)
 
-    async def test_manual_stop_cancels_token_request_and_retry_delay(self):
-        for game_class in (JustDanceGameV1, JustDanceGameV2):
-            for phase in ("token_request", "retry_delay"):
+    async def test_manual_stop_cancels_pairing_and_retry_delay(self):
+        for game_class, method, address, pending_step in (
+            (JustDanceGameV1, "old", "127.0.0.1", "connect_ws"),
+            (JustDanceGameV2, "default", None, "get_access_token"),
+        ):
+            for phase in ("pairing", "retry_delay"):
                 with self.subTest(protocol=game_class.__name__, phase=phase):
                     controller = SimpleNamespace(
                         serial="test-controller",
@@ -217,36 +220,28 @@ class ConnectionLifecycleTests(unittest.IsolatedAsyncioTestCase):
                         get_state=AsyncMock(return_value={"serial": "test-controller"}),
                     )
                     on_state_changed = AsyncMock()
-                    game = game_class(controller, on_state_changed=on_state_changed)
+                    game = game_class(controller, on_state_changed=on_state_changed,
+                                      console_ip_addr=address, pairing_method=method)
                     game.reconnection_start_retry_delay = 30
-                    token_started = asyncio.Event()
-                    token_release = asyncio.Event()
+                    pairing_started = asyncio.Event()
+                    pairing_release = asyncio.Event()
 
-                    async def get_token():
-                        token_started.set()
-                        await token_release.wait()
-                        await game.on_state_changed(
-                            {"state": PairingState.ERROR_CONNECTION.value},
-                        )
-                        raise RuntimeError("Token service unavailable")
+                    async def fail_pairing():
+                        pairing_started.set()
+                        await pairing_release.wait()
+                        raise RuntimeError("Pairing failed")
 
                     with (
-                        patch.object(
-                            game, "get_access_token", side_effect=get_token
-                        ) as token,
-                        patch.object(
-                            game, "send_pairing_code", new=AsyncMock()
-                        ) as pairing,
-                        patch("joydance.games.v1.game.logger"),
-                        patch("joydance.games.v2.game.logger"),
+                        patch.object(game, pending_step, side_effect=fail_pairing) as pairing,
+                        patch(game_class.__module__ + ".logger"),
                     ):
                         retry = asyncio.create_task(game.attempt_reconnect())
                         game.reconnection_task = retry
                         try:
-                            await asyncio.wait_for(token_started.wait(), 1)
+                            await asyncio.wait_for(pairing_started.wait(), 1)
                             pair = game.pair_task
                             if phase == "retry_delay":
-                                token_release.set()
+                                pairing_release.set()
                                 await asyncio.wait_for(asyncio.shield(pair), 1)
                             self.assertTrue((await game.get_state())["connection_requested"])
                             await asyncio.wait_for(
@@ -264,10 +259,9 @@ class ConnectionLifecycleTests(unittest.IsolatedAsyncioTestCase):
                             on_state_changed.assert_awaited_with(
                                 controller.serial, state
                             )
-                            token.assert_awaited_once()
-                            pairing.assert_not_awaited()
+                            pairing.assert_awaited_once()
                         finally:
-                            token_release.set()
+                            pairing_release.set()
                             await game.disconnect(should_reconnect=False)
 
     async def test_connection_refused_is_reported_as_console_error(self):

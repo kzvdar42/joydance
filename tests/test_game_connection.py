@@ -105,25 +105,38 @@ class GameConnectionTests(unittest.IsolatedAsyncioTestCase):
             console_url="ws://192.168.1.8:9000/custom/smartphone?token=123",
         )
         game.connect_ws = AsyncMock()
-        game.get_access_token = AsyncMock()
-        game.send_pairing_code = AsyncMock()
         for _ in range(2):
             await game.pair()
             self.assertEqual(game.pairing_url, "ws://192.168.1.8:9000/custom/smartphone?token=123")
         self.assertEqual(game.connect_ws.await_count, 2)
-        game.get_access_token.assert_not_awaited()
-        game.send_pairing_code.assert_not_awaited()
+
+    async def test_fast_pairing_uses_the_console_address_directly(self):
+        game = self.make_game(JustDanceGameV2, console_ip_addr="192.168.1.8", pairing_method="fast")
+        with (
+            patch.object(game, "get_access_token", new=AsyncMock()) as token,
+            patch.object(game, "send_pairing_code", new=AsyncMock()) as code,
+            patch.object(game, "hole_punching", new=AsyncMock()) as punch,
+            patch.object(game, "connect_ws", new=AsyncMock()) as connect,
+        ):
+            await game.pair()
+        self.assertEqual(game.pairing_url, "wss://192.168.1.8:8080/smartphone")
+        token.assert_not_awaited()
+        code.assert_not_awaited()
+        punch.assert_not_awaited()
+        connect.assert_awaited_once()
 
     async def test_official_pairing_does_not_use_jdmo_discovery(self):
         game = self.make_game(JustDanceGameV2)
+        auth_session = self.http_session(json_body={"ticket": "test-ticket"})
+        pairing_session = self.http_session(json_body={"pairingUrl": "https://127.0.0.1:8080"})
         with (
             patch("joydance.games.v2.game.discover_jdmo_game", new=AsyncMock()) as discover,
-            patch("joydance.games.legacy_jd_pairing.aiohttp.ClientSession", return_value=self.http_session(
-                json_body={"pairingUrl": "https://127.0.0.1:8080"},
-            )),
+            patch("joydance.games.v2.pairing.aiohttp.ClientSession", side_effect=[auth_session, pairing_session]) as client,
         ):
+            await game.get_access_token()
             await game.send_pairing_code()
         discover.assert_not_awaited()
+        self.assertEqual(client.call_args.kwargs["headers"]["Authorization"], "Ubi_v1 test-ticket")
         self.assertEqual(game.pairing_url, "wss://127.0.0.1:8080/smartphone")
 
     async def test_jdmo_pairing_and_punch_requests_use_the_mod_service(self):
@@ -198,7 +211,7 @@ class GameConnectionTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(url=url):
                 game = self.make_game(JustDanceGameV2)
                 session = self.http_session(json_body={"pairingUrl": url, "requiresPunchPairing": "false"})
-                with patch("joydance.games.legacy_jd_pairing.aiohttp.ClientSession", return_value=session):
+                with patch("joydance.games.v2.pairing.aiohttp.ClientSession", return_value=session):
                     await game.send_pairing_code()
                 self.assertEqual(game.pairing_url, expected)
                 self.assertFalse(game.requires_punch_pairing)
@@ -511,7 +524,7 @@ class GameConnectionTests(unittest.IsolatedAsyncioTestCase):
         ):
             with self.subTest(method=method, status=status):
                 game = self.make_game(JustDanceGameV2)
-                with patch("joydance.games.legacy_jd_pairing.aiohttp.ClientSession", return_value=self.http_session(status=status)):
+                with patch("joydance.games.v2.pairing.aiohttp.ClientSession", return_value=self.http_session(status=status)):
                     with self.assertRaises(GameConnectionError) as caught:
                         await getattr(game, method)()
                 await game._handle_connection_error(caught.exception)
@@ -527,36 +540,18 @@ class GameConnectionTests(unittest.IsolatedAsyncioTestCase):
         ):
             with self.subTest(method=method):
                 game = self.make_game(JustDanceGameV2)
-                with patch("joydance.games.legacy_jd_pairing.aiohttp.ClientSession", return_value=self.http_session(json_body=response)) as factory:
+                with patch("joydance.games.v2.pairing.aiohttp.ClientSession", return_value=self.http_session(json_body=response)) as factory:
                     await getattr(game, method)()
                 self.assertEqual(factory.call_args.kwargs["timeout"].total, JD_SERVICE_TIMEOUT)
 
     async def test_service_transport_failures_keep_the_service_error_status(self):
-        for game_class in (JustDanceGameV1, JustDanceGameV2):
-            with self.subTest(protocol=game_class.__name__):
-                game = self.make_game(game_class)
-                session = self.http_session()
-                session.__aenter__.side_effect = aiohttp.ClientConnectionError("Service offline")
-                with patch("joydance.games.legacy_jd_pairing.aiohttp.ClientSession", return_value=session):
-                    await game.pair()
-                self.assertEqual(game._state["state"], PairingState.ERROR_CONNECTION.value)
-                self.assertIn("Service offline", game._state["error_details"])
-
-    async def test_pairing_uses_the_listener_callback_in_both_protocols(self):
-        for game_class in (JustDanceGameV1, JustDanceGameV2):
-            with self.subTest(protocol=game_class.__name__):
-                game = self.make_game(game_class)
-                game.requires_punch_pairing = True
-                game.pairing_url = "wss://127.0.0.1:8080/smartphone"
-                with (
-                    patch.object(game, "get_access_token", new=AsyncMock()),
-                    patch.object(game, "send_pairing_code", new=AsyncMock()),
-                    patch.object(game, "hole_punching", new=AsyncMock()) as punch,
-                    patch.object(game, "connect_ws", new=AsyncMock()) as connect,
-                ):
-                    await game.pair()
-                punch.assert_awaited_once_with(on_listening=game.send_initiate_punch_pairing)
-                connect.assert_awaited_once()
+        game = self.make_game(JustDanceGameV2)
+        session = self.http_session()
+        session.__aenter__.side_effect = aiohttp.ClientConnectionError("Service offline")
+        with patch("joydance.games.v2.pairing.aiohttp.ClientSession", return_value=session):
+            await game.pair()
+        self.assertEqual(game._state["state"], PairingState.ERROR_CONNECTION.value)
+        self.assertIn("Service offline", game._state["error_details"])
 
     async def test_empty_pong_replies_keep_both_protocols_connected(self):
         for game_class, protocol in ((JustDanceGameV1, "v1"), (JustDanceGameV2, "v2")):

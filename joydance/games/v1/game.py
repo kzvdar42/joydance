@@ -1,4 +1,4 @@
-from ..legacy_jd_pairing import LegacyJDGame
+from ..justdance_abstract import JustDanceGameAbstract
 from ..websocket_connection import JustDanceConnection
 from collections import defaultdict
 import json
@@ -13,11 +13,12 @@ from joydance.constants import (
     JD_PING_INTERVAL,
     JD_PING_TIMEOUT,
 )
+from joydance.utils import GameConnectionError
 
 logger = logging.getLogger("joydance")
 
 
-class JustDanceGameV1(LegacyJDGame):
+class JustDanceGameV1(JustDanceGameAbstract):
     """
     Game protocol handler for Just Dance protocol version v1.
     Handles all v1-specific communication, message parsing, and command preprocessing.
@@ -228,12 +229,11 @@ class JustDanceGameV1(LegacyJDGame):
         subprotocol = WS_SUBPROTOCOLS[WsSubprotocolVersion.V1.value]
         try:
             logger.debug(
-                f"{self.controller.serial}: V1 connecting to {self.pairing_url} with subprotocol {subprotocol}, sock: {'present' if self.console_conn else 'None'}"
+                "%s: V1 connecting to %s with subprotocol %s", self.controller.serial, self.pairing_url, subprotocol
             )
             async with connect(
                 self.pairing_url,
                 subprotocols=[subprotocol],
-                sock=self.console_conn,
                 ssl=None,
                 ping_interval=JD_PING_INTERVAL,
                 ping_timeout=JD_PING_TIMEOUT,
@@ -257,40 +257,10 @@ class JustDanceGameV1(LegacyJDGame):
             self.is_connected = False
             self.should_reconnect = True
 
-            if self.console_ip_addr:
-                await self.on_state_changed(
-                    {"state": PairingState.CONNECTING.value}
-                )
-                self.pairing_url = self.console_url or f"ws://{self.console_ip_addr}:8080/smartphone"
-
-            else:
-                await self.on_state_changed(
-                    {"state": PairingState.GETTING_TOKEN.value}
-                )
-                logger.debug("%s: Getting V1 authorization token...", self.controller.serial)
-                await self.get_access_token()
-
-                await self.on_state_changed(
-                    {"state": PairingState.PAIRING.value}
-                )
-                logger.debug("%s: V1 Sending pairing code...", self.controller.serial)
-                await self.send_pairing_code()
-
-                if self.pairing_url.startswith("wss://"):
-                    self.pairing_url = self.pairing_url.replace("wss://", "ws://", 1)
-                    logger.debug(
-                        "%s: V1 Adjusted pairing URL to ws: %s",
-                        self.controller.serial,
-                        self.pairing_url,
-                    )
-
-                await self.on_state_changed(
-                    {"state": PairingState.CONNECTING.value}
-                )
-                logger.debug("%s: V1 Connecting with console...", self.controller.serial)
-                if self.requires_punch_pairing:
-                    await self.hole_punching(on_listening=self.send_initiate_punch_pairing)
-
+            if not self.console_ip_addr:
+                raise GameConnectionError("A console IP address is required for JD 16-19.", should_reconnect=False)
+            await self.on_state_changed({"state": PairingState.CONNECTING.value})
+            self.pairing_url = self.console_url or f"ws://{self.console_ip_addr}:8080/smartphone"
             await self.connect_ws()
         except Exception as error:
             logger.exception("%s: V1 An error occurred while pairing.", self.controller.serial)

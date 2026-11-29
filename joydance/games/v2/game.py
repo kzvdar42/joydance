@@ -9,6 +9,8 @@ from joydance.constants import (
     Command,
     PairingState,
     PairingMethod,
+    UBI_APP_ID,
+    UBI_SKU_ID,
     WS_SUBPROTOCOLS,
     WsSubprotocolVersion,
     V2_INPUT_MAPPING_KEYS,
@@ -16,9 +18,10 @@ from joydance.constants import (
     JD_PING_INTERVAL,
     JD_PING_TIMEOUT,
 )
-from ..legacy_jd_pairing import LegacyJDGame
 from ..discovery import GAME_PORT
+from ..justdance_abstract import JustDanceGameAbstract
 from ..websocket_connection import JustDanceConnection
+from . import pairing
 from .jdmo_pairing import discover_jdmo_game
 from joydance.utils.network import is_private_ipv4
 
@@ -26,7 +29,7 @@ from joydance.utils.network import is_private_ipv4
 logger = logging.getLogger("joydance")
 
 
-class JustDanceGameV2(LegacyJDGame):
+class JustDanceGameV2(JustDanceGameAbstract):
     """
     Game protocol handler for Just Dance protocol version v2.
     Handles all v2-specific communication, message parsing, and command preprocessing.
@@ -34,6 +37,10 @@ class JustDanceGameV2(LegacyJDGame):
 
     def __init__(self, controller, *args, **kwargs):
         super().__init__(controller, *args, **kwargs)
+        self.headers = {
+            "Ubi-AppId": UBI_APP_ID,
+            "X-SkuId": UBI_SKU_ID,
+        }
         # Keep legacy commands until the server supplies its own mapping table.
         self._input_commands = None
         self._takeover_hold_enabled = False
@@ -180,6 +187,10 @@ class JustDanceGameV2(LegacyJDGame):
             if command is not None:
                 self._input_commands[cmd] = command
 
+    async def get_access_token(self):
+        ticket = await pairing.get_access_token()
+        self.headers["Authorization"] = "Ubi_v1 " + ticket
+
     async def send_pairing_code(self):
         if self.pairing_method == PairingMethod.JDMO.value:
             address = await discover_jdmo_game(self.pairing_code, self.host_ip_addr)
@@ -190,7 +201,15 @@ class JustDanceGameV2(LegacyJDGame):
                 self.requires_punch_pairing = False
                 logger.debug("%s: Found matching JDMO game at %s", self.controller.serial, address)
                 return
-        await super().send_pairing_code()
+        self.pairing_url, self.tls_certificate, self.requires_punch_pairing = await pairing.resolve_pairing_code(
+            pairing_method=self.pairing_method, pairing_code=self.pairing_code, headers=self.headers,
+        )
+
+    async def send_initiate_punch_pairing(self):
+        await pairing.send_initiate_punch_pairing(
+            pairing_method=self.pairing_method, pairing_code=self.pairing_code, headers=self.headers,
+            host_ip_addr=self.host_ip_addr, host_port=self.host_port,
+        )
 
     async def connect_ws(self):
         try:
@@ -251,20 +270,6 @@ class JustDanceGameV2(LegacyJDGame):
                     {"state": PairingState.CONNECTING.value}
                 )
                 self.pairing_url = f"wss://{self.console_ip_addr}:8080/smartphone"
-                if getattr(self, "requires_punch_pairing", False):
-                    logger.debug(
-                        "%s: V2 Direct IP specified, punch pairing required by config/flag.",
-                        self.controller.serial,
-                    )
-                    if not self.host_ip_addr or not self.host_port:
-                        logger.error(
-                            "%s: V2 Punch pairing required for direct IP but host_ip_addr/host_port not set.",
-                            self.controller.serial,
-                        )
-                        raise Exception(
-                            "Host IP/Port not set for required punch pairing with direct IP."
-                        )
-                    await self.hole_punching()
             else:
                 if self.pairing_method != PairingMethod.JDMO.value:
                     await self.on_state_changed(
