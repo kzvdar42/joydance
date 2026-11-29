@@ -8,6 +8,33 @@ from joydance.constants import JOYDANCE_VERSION
 
 
 class StartupTests(unittest.IsolatedAsyncioTestCase):
+    async def test_update_notice_only_reports_newer_versions(self):
+        for local, remote, expected in (
+            ("1.0.0", "v0.6.0-beta3", False),
+            ("1.0.0", "v0.5", False),
+            ("1.0.0", "v1.0.0", False),
+            ("1.0.0", "v1.0.0-rc.1", False),
+            ("1.0.0", "v1.0.1", True),
+            ("1.9.0", "v1.10.0", True),
+            ("1.0.0-beta2", "v1.0.0-beta10", True),
+            ("1.0.0-beta3", "v1.0.0", True),
+        ):
+            with self.subTest(local=local, remote=remote):
+                response = MagicMock(status=200)
+                response.json = AsyncMock(return_value={"tag_name": remote})
+                request = MagicMock()
+                request.__aenter__.return_value = response
+                session = MagicMock()
+                session.__aenter__.return_value = session
+                session.get.return_value = request
+                with (patch.object(dance, "JOYDANCE_VERSION", local),
+                      patch.object(dance.aiohttp, "ClientSession", return_value=session),
+                      patch("builtins.print") as printed):
+                    await dance.on_startup({"loaded_cfg_path": None, "saved_cfg_path": None})
+                notice = f"Version {remote.removeprefix('v')} is available"
+                self.assertEqual(any(notice in str(call) for call in printed.call_args_list), expected)
+                session.get.assert_called_once()
+
     async def test_update_failures_have_a_short_timeout_and_do_not_stop_startup(self):
         for error in (TimeoutError(), dance.aiohttp.ClientConnectionError("offline"), RuntimeError("response unavailable")):
             with self.subTest(error=type(error).__name__):
@@ -21,6 +48,8 @@ class StartupTests(unittest.IsolatedAsyncioTestCase):
                     await dance.on_startup({"loaded_cfg_path": None, "saved_cfg_path": None})
                 self.assertEqual(factory.call_args.kwargs["timeout"].total, 3)
                 self.assertEqual(session.get.call_count, 2)
+                for request_call in session.get.call_args_list:
+                    self.assertNotIn("ssl", request_call.kwargs)
 
     async def test_cancelling_startup_does_not_retry_the_update_check(self):
         request = MagicMock()

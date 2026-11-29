@@ -306,6 +306,14 @@ async def controller_connection_monitor(app):
         await asyncio.gather(task, return_exceptions=True)
 
 
+def _release_version_key(tag):
+    match = re.fullmatch(r"v?([0-9]+)\.([0-9]+)(?:\.([0-9]+))?(?:-(alpha|beta|rc)(?:\.?([0-9]+))?)?", tag)
+    if match is None:
+        raise ValueError(f"Invalid release version: {tag}")
+    major, minor, patch, stage, iteration = match.groups()
+    return int(major), int(minor), int(patch or 0), ("alpha", "beta", "rc", None).index(stage), int(iteration or 0)
+
+
 async def on_startup(app):
     # Windows redirects stdout using a legacy encoding that cannot print the banner.
     if hasattr(sys.stdout, "reconfigure"):
@@ -333,17 +341,18 @@ Running version {JOYDANCE_VERSION}"""
     # Check for update
     async def get_latest_tag_from_api_and_compare(api_endpoint: str) -> bool:
         try:
-            async with session.get(api_endpoint, ssl=False) as resp:
+            async with session.get(api_endpoint) as resp:
                 if resp.status == 404:
                     return False
                 json_body = await resp.json()
                 if isinstance(json_body, dict):
                     # parse from latest version
-                    latest_version = json_body["tag_name"][1:]
+                    latest_tag = json_body["tag_name"]
                 else:
                     # parse from list of tags
-                    latest_version = json_body[0]["name"][1:]
-                if JOYDANCE_VERSION != latest_version:
+                    latest_tag = json_body[0]["name"]
+                if _release_version_key(latest_tag) > _release_version_key(JOYDANCE_VERSION):
+                    latest_version = latest_tag.removeprefix("v")
                     print(
                         "\033[93m{}\033[00m".format(
                             f"Version {latest_version} is available: https://github.com/kzvdar42/joydance"
