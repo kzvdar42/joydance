@@ -68,6 +68,9 @@ class ConfigHandler:
             raise ValueError("Give the connection a name of up to 80 characters.")
         if any(not isinstance(data.get(key, ""), str) for key in self.DEFAULT_CONFIG):
             raise ValueError("Invalid connection settings.")
+        # Older saved connections used a separate name for the Default pairing method.
+        if data.get("pairing_method") == "stadia":
+            data = {**data, "pairing_method": PairingMethod.DEFAULT.value}
         valid, error = self.validate_config_with_error(data)
         if not valid:
             raise ValueError(error)

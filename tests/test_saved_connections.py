@@ -50,6 +50,19 @@ class SavedConnectionTests(unittest.TestCase):
         config.data = {"pairing_method": "jdmo", "host_ip_addr": "192.168.1.2", "pairing_code": "012345"}
         self.assertEqual(ConfigHandler(str(self.path)).connections, [saved])
 
+    def test_stadia_settings_load_as_default_without_losing_saved_connection(self):
+        previous = {"pairing_method": "stadia", "host_ip_addr": "192.168.1.3",
+                    "console_ip_addr": "", "pairing_code": "012345"}
+        saved = {**previous, "id": "a" * 32, "name": "Previous Stadia connection"}
+        self.path.write_text(
+            "[joydance]\n" + "".join(f"{key} = {value}\n" for key, value in previous.items())
+            + f"[connections]\nitems = {json.dumps([saved])}\n",
+            encoding="utf-8",
+        )
+        config = ConfigHandler(str(self.path))
+        self.assertEqual(config.data, {**previous, "pairing_method": "default"})
+        self.assertEqual(config.connections, [{**saved, "pairing_method": "default"}])
+
     def test_invalid_entries_and_unknown_updates_do_not_change_the_list(self):
         config = ConfigHandler(str(self.path))
         saved = config.save_connection(self.connection)

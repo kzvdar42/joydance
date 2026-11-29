@@ -6,7 +6,7 @@ import IpAddressField from '/js/components/IpAddressField.js';
 import PairingCodeField from '/js/components/PairingCodeField.js';
 import ActionIcon from '/js/components/ActionIcon.js';
 
-const methodNames = {default:'JD 20-22', fast:'Fast', stadia:'Stadia', old:'JD 16-19', jdmo:'JDMO 2021', jd23:'JD23+', jdnow:'JD Now'};
+const methodNames = {default:'JD 20-22', fast:'Fast', old:'JD 16-19', jdmo:'JDMO 2021', jd23:'JD23+', jdnow:'JD Now'};
 const connectionKey = connection => usesPairingCode(connection.pairing_method) ? (connection.pairing_method === PairingMethod.JDNOW ? 'jdnow:' : 'code:') + connection.pairing_code :
     connection.console_url || `${connection.pairing_method === PairingMethod.OLD ? 'ws' : 'wss'}://${connection.console_ip_addr}:8080/smartphone`;
 const connectionKeys = connection => connection.console_urls || [connectionKey(connection)];

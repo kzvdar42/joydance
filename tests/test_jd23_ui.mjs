@@ -35,7 +35,7 @@ for (const [value, valid] of [
     assert.equal(isValidPairingCode(value, 'jd23'), valid, value);
 }
 assert.equal(isValidPairingCode('012345', 'default'), true);
-assert.equal(isValidPairingCode('٠١٢٣٤٥', 'stadia'), true);
+assert.equal(isValidPairingCode('٠١٢٣٤٥', 'default'), true);
 assert.equal(isValidPairingCode('ABCD1234', 'default'), false);
 for (const ending of ['\n', '\r', '\r\n', '\u2028', '\u2029']) {
     assert.equal(isValidPairingCode('012345' + ending, 'default'), false);
@@ -67,15 +67,17 @@ assert.equal(old.maxlength, 8);
 assert.equal(old.pattern, '\\p{Nd}{2}(?:-\\p{Nd}{2}){2}');
 const Address = get('IpAddressField');
 assert.equal(new Address(props).render(props, {}), null);
-const stadiaProps = {...props, pairing_method:'stadia', host_ip_addr:'192.168.1.2', console_ip_addr:'192.168.1.3'};
-const stadiaAddress = input(new Address(stadiaProps).render(stadiaProps, {lock_host:false})).props;
-assert.equal(stadiaAddress.value, stadiaProps.host_ip_addr);
-assert.equal(stadiaAddress.required, true);
-assert.equal(stadiaAddress.readonly, false);
-assert.equal(usesHostAddress('stadia'), true);
-assert.equal(usesPairingCode('stadia'), true);
+const defaultProps = {...props, pairing_method:'default', host_ip_addr:'192.168.1.2', console_ip_addr:'192.168.1.3'};
+const defaultAddress = input(new Address(defaultProps).render(defaultProps, {lock_host:false})).props;
+assert.equal(defaultAddress.value, defaultProps.host_ip_addr);
+assert.equal(defaultAddress.required, true);
+assert.equal(defaultAddress.readonly, false);
+assert.equal(usesHostAddress('default'), true);
+assert.equal(usesPairingCode('default'), true);
 const Picker = get('PairingMethodPicker');
-assert(nodes(new Picker(props).render(props)).some(node => node?.type === 'option' && node.props.value === 'jd23'));
+const methods = nodes(new Picker(props).render(props)).filter(node => node?.type === 'option').map(node => node.props.value);
+assert(methods.includes('jd23'));
+assert(!methods.includes('stadia'));
 console.log('PASS: JD23+ pairing selection, eight-character codes, uppercase input, no host-address field, legacy code validation.');
 
 assert.equal(usesHostAddress('jdnow'), false);

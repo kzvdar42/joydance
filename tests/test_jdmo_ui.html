@@ -29,7 +29,7 @@ const change = async (selector, value) => {
 const connect = async () => { window.mitty.emit('req_' + WsCommand.CONNECT_CONTROLLER, 'test'); await settle(); };
 
 try {
-    for (const [method, host, code] of [['default',true,true],['fast',false,false],['stadia',true,true],['old',false,false],['jdmo',true,true]]) {
+    for (const [method, host, code] of [['default',true,true],['fast',false,false],['old',false,false],['jdmo',true,true]]) {
         check(usesHostAddress(method) === host && usesPairingCode(method) === code, 'Pairing requirements changed for ' + method);
     }
     await import('/js/app.js');

@@ -2,7 +2,6 @@
     "methods": {
         "default": {"address_field": "host_ip_addr", "code": "legacy"},
         "fast": {"address_field": "console_ip_addr", "code": null},
-        "stadia": {"address_field": "host_ip_addr", "code": "legacy"},
         "old": {"address_field": "console_ip_addr", "code": null},
         "jdmo": {"address_field": "host_ip_addr", "code": "legacy"},
         "jd23": {"address_field": null, "code": "jd23"},

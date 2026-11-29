@@ -55,7 +55,7 @@ class SessionOwnershipTests(unittest.IsolatedAsyncioTestCase):
             await game.disconnect(should_reconnect=False)
 
     async def test_v2_code_pairing_does_not_reuse_the_console_address(self):
-        for method in ("default", "stadia", "jdmo"):
+        for method in ("default", "jdmo"):
             with self.subTest(method=method):
                 data = {**self.data, "pairing_method": method}
                 await dance.connect_controller(self.app, self.ws, data)

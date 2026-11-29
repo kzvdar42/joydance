@@ -61,7 +61,6 @@ class WsCommand(Enum):
 class PairingMethod(Enum):
     DEFAULT = "default"
     FAST = "fast"
-    STADIA = "stadia"
     OLD = "old"
     JDMO = "jdmo"
     JD23 = "jd23"

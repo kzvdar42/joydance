@@ -24,11 +24,11 @@ https://youtu.be/f_1IkUHFdH8
 - Rumble feedback for supported game events. JD23+ supports connection and menu feedback, but no Beat, star or Gold Move rumble.
 - Support all platforms:
 
-|              | Xbox Series | Xbox One | PS4/5 | NSW | Stadia | PC | Wii U |
-|--------------|:-----------:|:--------:|:-----:|:---:|:------:|:--:|:-----:|
-| 2023+        | ✅          |          | PS5   | ✅  |       |    |       |
-| 2020-2022    | ✅          | ✅       | ✅    | ✅  | ✅    |    |       |
-| 2016-2019    |             | ✅       | ✅    | ✅  |       | ✅ | ✅    |
+|              | Xbox Series | Xbox One | PS4/5 | NSW | PC | Wii U |
+|--------------|:-----------:|:--------:|:-----:|:---:|:--:|:-----:|
+| 2023+        | ✅          |          | PS5   | ✅  |    |       |
+| 2020-2022    | ✅          | ✅       | ✅    | ✅  |    |       |
+| 2016-2019    |             | ✅       | ✅    | ✅  | ✅ | ✅    |
 
   
 ## How does it work?
@@ -100,7 +100,7 @@ pip3 install -r requirements.txt
 
 1. Open the phone pairing screen on Just Dance.
 
-2. Connect your PC/Mac/Linux to the same Wi-Fi or LAN network as your game console. For Stadia you just need to connect to the internet.
+2. Connect your PC/Mac/Linux to the same Wi-Fi or LAN network as your game console.
 
 3. Run this command:
     ```
@@ -124,13 +124,13 @@ pip3 install -r requirements.txt
 
     - **Pairing Method**:
 
-      |                    | JD 20-22       | Fast      | Stadia    | JD 16-19              | JDMO 2021          | JD23+             | Just Dance Now (testing) |
-      |--------------------|----------------|-----------|-----------|-----------------------|--------------------|-------------------|-------------------------|
-      | Platforms          | All but Stadia | X1/PS/NSW | Stadia    | All, incl. PC & Wii U | PC                 | XSX/S, PS5, NSW   | Web browser             |
-      | Game versions      | 2020-2022      | 2020-2022 | 2020-2022 | 2016-2019             | 2021 mod           | 2023+             | Now                     |
-      | Pairing Speed      | Slow           | Fast      | Slow      | Fast                  | Varies             | Service-dependent | Service-dependent       |
-      | Pairing Code       | Require        |           | Require   |                       | Require (6 digits) | Require (8 chars) | Dance Room (4–9 digits)  |
-      | Private IP Address | Host           | Console   |           | PC/Console            | Host               | Not required      | Not required            |
+      |                    | JD 20-22      | Fast      | JD 16-19              | JDMO 2021          | JD23+             | Just Dance Now (testing) |
+      |--------------------|---------------|-----------|-----------------------|--------------------|-------------------|-------------------------|
+      | Platforms          | All supported | X1/PS/NSW | All, incl. PC & Wii U | PC                 | XSX/S, PS5, NSW   | Web browser             |
+      | Game versions      | 2020-2022     | 2020-2022 | 2016-2019             | 2021 mod           | 2023+             | Now                     |
+      | Pairing Speed      | Slow          | Fast      | Fast                  | Varies             | Service-dependent | Service-dependent       |
+      | Pairing Code       | Require       |           |                       | Require (6 digits) | Require (8 chars) | Dance Room (4–9 digits)  |
+      | Private IP Address | Host          | Console   | PC/Console            | Host               | Not required      | Not required            |
 
     - **Host Private IP**:
       - The private IP address of your PC/Mac/Linux running JoyDance. Find this in the Wi-Fi settings.

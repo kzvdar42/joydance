@@ -25,9 +25,8 @@ export default class PairingMethodPicker extends Component {
                     <option value="${PairingMethod.JD23}">JD23+: Pairing code</option>
                 </optgroup>
                 <optgroup label="JD 20-22">
-                    <option value="${PairingMethod.DEFAULT}">Default: All platforms except Stadia</option>
+                    <option value="${PairingMethod.DEFAULT}">Default: All platforms</option>
                     <option value="${PairingMethod.FAST}">Fast: Xbox One/PlayStation/Nintendo Switch</option>
-                    <option value="${PairingMethod.STADIA}">Stadia: for Stadia, obviously</option>
                 </optgroup>
                 <optgroup label="JD 16-19">
                     <option value="${PairingMethod.OLD}">JD 16-19: All platforms (incl. PC)</option>

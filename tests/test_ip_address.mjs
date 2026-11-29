@@ -51,7 +51,7 @@ for (const [hostname, privateAddress] of [
     ['10.1.2.999', false], ['10.01.2.3', false], ['10.1.2.3\n', false],
     ['::1', false], ['[::1]', false], ['fc00::1', false], ['', false],
 ]) {
-    for (const method of ['default', 'stadia', 'jdmo', 'fast', 'old']) {
+    for (const method of ['default', 'jdmo', 'fast', 'old']) {
         window.location.hostname = hostname;
         const field = new IpAddressField({ ...props, pairing_method: method });
         const expected = privateAddress ? hostname : props.host_ip_addr;
