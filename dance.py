@@ -450,13 +450,17 @@ async def ws_send_response(ws, cmd, data):
 
 
 async def ws_broadcast_response(app: web.Application, cmd, data):
-    for ws in tuple(app[app_keys.WEBSOCKETS]):
-        if ws.closed:
-            continue
+    async def send(ws):
         try:
             await ws_send_response(ws, cmd, data)
         except Exception:
             logger.exception("Error sending browser update: %s", cmd)
+
+    browsers = [ws for ws in app[app_keys.WEBSOCKETS] if not ws.closed]
+    if len(browsers) == 1:
+        await send(browsers[0])
+    elif browsers:
+        await asyncio.gather(*(send(ws) for ws in browsers))
 
 
 async def toggle_rumble(app: web.Application, ws, data):

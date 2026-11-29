@@ -412,3 +412,29 @@ class BrowserUpdateTests(unittest.IsolatedAsyncioTestCase):
             )
         closed.send_json.assert_not_awaited()
         healthy.send_json.assert_awaited_once_with({"cmd": "resp_update_controller_state", "data": {"serial": "test", "state": 4}})
+
+    async def test_browser_receives_update_while_another_send_is_blocked(self):
+        release_slow = asyncio.Event()
+        healthy_received = asyncio.Event()
+
+        async def send_slow(_payload):
+            await release_slow.wait()
+
+        async def send_healthy(_payload):
+            healthy_received.set()
+
+        browsers = [Mock(closed=False, send_json=AsyncMock(side_effect=send))
+                    for send in (send_slow, send_healthy)]
+        update = asyncio.create_task(dance.ws_broadcast_response(
+            {app_keys.WEBSOCKETS: browsers}, WsCommand.UPDATE_CONTROLLER_STATE, {"serial": "test"},
+        ))
+        try:
+            await asyncio.wait_for(healthy_received.wait(), 1)
+        finally:
+            release_slow.set()
+            await update
+
+        for browser in browsers:
+            browser.send_json.assert_awaited_once_with({
+                "cmd": "resp_update_controller_state", "data": {"serial": "test"},
+            })
