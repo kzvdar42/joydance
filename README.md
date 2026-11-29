@@ -4,8 +4,7 @@
 
 
 > [!WARNING]
-> This is a beta pre-release version, it still has bugs and wasn't tested on all platforms,
-> Please leave bug reports in [issues](https://github.com/kzvdar42/joydance/issues)
+> Some platforms are still untested. Please report bugs in [GitHub Issues](https://github.com/kzvdar42/joydance/issues).
 
 <p align="center">
     <img src="assets/screenshot.png" height="550">
@@ -116,16 +115,16 @@ pip3 install -r requirements.txt
 
 5. Turn on Bluetooth and pair with Joy-Con by holding down the [SYNC button](https://en-americas-support.nintendo.com/app/answers/detail/a_id/22634) until the light move up and down. Press the "Refresh" button until your Joy-Con shows up.
 
-6. Choose a connection under **Connections**, or press **Add connection** to enter its name and settings. Use **Edit** to update a saved entry (including a changed pairing code), or **Delete** to remove it. Saved connections are stored in JoyDance's configuration file and shared across browsers. Your previous configuration is imported once as **Previous connection**.
+6. To set up your first connection, press **Scan network** or **Add manually**. If you already have a connection, open it under **Connections** to choose a different game or use **Add connection**. Use **Edit** to update a saved entry (including a changed pairing code), or **Delete** to remove it. Saved connections are shared across browsers.
 
     - **Configuration file**: the local `config.cfg` lives beside `dance.py` for source runs, or beside the executable for packaged runs. An existing writable local config takes precedence; otherwise JoyDance reuses an existing writable per-user config. With neither file present, it tries the local folder first and falls back to the user data folder (`%APPDATA%\JoyDance\config.cfg` on Windows). A read-only local config seeds a new user config once if needed. Each run loads and saves one selected file; startup output shows the paths used.
 
-    - **Optional local discovery**: press **Scan network**. Found games appear alongside saved connections, with **Local** and **Saved** labels. Select a local game to use it immediately, or press **Save** to keep it. Older games use their advertised local address; newer games supply a pairing code, which is resolved through the selected pairing service. For JDMO 2021, choose its pairing method when saving the result. Custom ports and paths are preserved in saved entries. Discovery accepts phone relay replies without treating the phone's IP as the game. Scanning uses UDP ports 6000/7000 and takes about five seconds.
+    - For **local discovery**, press **Scan network**.. Select a found game to use it immediately, or press **Save** to keep it. Older games use their advertised local address. Newer games supply a pairing code, which is resolved through the selected pairing service. For JDMO 2021, choose its pairing method when saving the result. Custom ports and paths are preserved in saved entries. Scanning uses UDP ports 6000/7000 and takes about five seconds.
       Multiple addresses for the same game on the JoyDance computer are grouped, preferring the configured host address. A saved entry matching any detected address is shown as **Saved · Local**.
 
     - **Pairing Method**:
 
-      |                    | Default        | Fast      | Stadia    | Old                   | JDMO 2021          | JD23+             | Just Dance Now (testing) |
+      |                    | JD 20-22       | Fast      | Stadia    | JD 16-19              | JDMO 2021          | JD23+             | Just Dance Now (testing) |
       |--------------------|----------------|-----------|-----------|-----------------------|--------------------|-------------------|-------------------------|
       | Platforms          | All but Stadia | X1/PS/NSW | Stadia    | All, incl. PC & Wii U | PC                 | XSX/S, PS5, NSW   | Web browser             |
       | Game versions      | 2020-2022      | 2020-2022 | 2020-2022 | 2016-2019             | 2021 mod           | 2023+             | Now                     |
@@ -196,6 +195,7 @@ If you'd like to support my efforts, you can do so through ko-fi or PayPal. Howe
   Since the original creator of JoyDance, [redphx](https://github.com/redphx), is currently engaged in other projects, I decided to fork his work and carry it forward.
 
 ## Acknowledgements
+- [Chakra Petch](static/licenses/chakra-petch.txt) and [Archivo](static/licenses/archivo.txt) are bundled under the SIL Open Font License 1.1.
 -  [dekuNukem/Nintendo_Switch_Reverse_Engineering](https://github.com/dekuNukem/Nintendo_Switch_Reverse_Engineering)
 -  [tocoteron/joycon-python](https://github.com/tocoteron/joycon-python)
 -  [Davidobot/BetterJoy](https://github.com/Davidobot/BetterJoy)

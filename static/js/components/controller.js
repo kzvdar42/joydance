@@ -169,15 +169,13 @@ class Controller extends Component {
 
         return html`
             <li>
-                <div class="pure-g">
-
-                    <div class="pure-u-2-24 flex"><${ControllerIcon} ...${controller} /></div>
-                    <div class="pure-u-12-24 controller-info">
-                        <div class="flex">
-                            <span class="controller-name">${name}</span>
-                            <span class="battery-level ${batteryLevel}">${SVG_BATTERY_LEVEL}</span>
+                <div class="controller-row">
+                    <div class="controller-device"><${ControllerIcon} ...${controller} /></div>
+                    <div class="controller-info">
+                        <div class="controller-name">
+                            <span>${name}</span><span class="battery-level ${batteryLevel}">${SVG_BATTERY_LEVEL}</span>
                         </div>
-                        <span class="controller-state">${stateMessage}</span>
+                        <div class="controller-state">${stateMessage}</div>
                         ${player_name && html`
                             <div class="player-info">
                                 ${Array.isArray(player_color) && player_color.length === 4 && html`
@@ -189,26 +187,21 @@ class Controller extends Component {
                             </div>
                         `}
                     </div>
-                    <div class="pure-u-4-24 flex">
-                        ${pairing_code && html`
-                            <span class="pairing-code">${pairing_code}</span>
-                        `}
-                    </div>
+                    ${pairing_code && html`<span class="pairing-code">${pairing_code}</span>`}
                     <div class="controller-actions">
                         ${controllerState == PairingState.CONNECTED && html`
-                            <div class="button-group">
-                                <button type="button" onClick=${this.disconnect} class="pure-button pure-button-error">Disconnect</button>
-                            </div>
+                            <button type="button" onClick=${this.disconnect} class="pure-button pure-button-error">Disconnect</button>
                         `}
                         ${connection_requested && controllerState != PairingState.CONNECTED && html`
                             <button type="button" onClick=${this.disconnect} class="pure-button pure-button-error">Stop</button>
                         `}
                         ${!connection_requested && controllerState != PairingState.CONNECTED && html`
-                            <button type="button" onClick=${this.connect} disabled=${signingIn} class="pure-button pure-button-primary">Connect</button>
+                            <button type="button" onClick=${this.connect} disabled=${signingIn}
+                                class="pure-button pure-button-primary controller-connect-button">Connect</button>
                         `}
                         <div class="controller-utility-actions">
                             <button type="button" onClick=${this.toggleRumble}
-                                class="pure-button icon-button controller-rumble-button ${rumble_enabled ? 'pure-button-primary' : 'pure-button-secondary'}"
+                                class="pure-button icon-button controller-rumble-button"
                                 aria-label=${`${name} rumble`} aria-pressed=${Boolean(rumble_enabled)} title=${rumble_enabled ? 'Rumble on' : 'Rumble off'}>
                                 <${ActionIcon} name=${rumble_enabled ? 'rumble' : 'rumble-off'} />
                             </button>

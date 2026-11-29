@@ -78,20 +78,21 @@ class App extends Component {
 
     requestConnectController(controller) {
         const {serial, guest} = typeof controller === 'string' ? {serial: controller} : controller
-        const state = this.state.connection
-        if (!state) {
+        const connection = this.state.connection
+        if (!connection) {
             alert('Select a connection or add a new one first.')
             return
         }
-        const pairing_method = state.pairing_method
+        const {pairing_method, console_ip_addr, pairing_code, console_url} = connection
+        const host_ip_addr = isPrivateIPv4(window.location.hostname) ? window.location.hostname : connection.host_ip_addr
         const addressField = pairingAddressField(pairing_method)
-        if (addressField && !isValidIPv4(state[addressField])) {
+        const address = addressField === 'host_ip_addr' ? host_ip_addr : console_ip_addr
+        if (addressField && !isValidIPv4(address)) {
             alert('ERROR: Invalid IP address!')
             return
         }
 
         if (usesPairingCode(pairing_method)) {
-            const pairing_code = state.pairing_code
             if (!isValidPairingCode(pairing_code, pairing_method)) {
                 alert('ERROR: Invalid pairing code!')
                 return
@@ -99,13 +100,13 @@ class App extends Component {
         }
 
         this.sendRequest(WsCommand.CONNECT_CONTROLLER, {
-            pairing_method: state.pairing_method,
-            host_ip_addr: state.host_ip_addr,
-            console_ip_addr: state.console_ip_addr,
-            pairing_code: state.pairing_code,
+            pairing_method,
+            host_ip_addr,
+            console_ip_addr,
+            pairing_code,
             controller_serial: serial,
             ...(pairing_method === PairingMethod.JDNOW && guest !== undefined ? {jdnow_guest: guest} : {}),
-            ...(state.console_url ? {console_url: state.console_url} : {}),
+            ...(console_url ? {console_url} : {}),
         })
     }
 
@@ -198,10 +199,7 @@ class App extends Component {
     }
 
     handleConnectionSelect(connection) {
-        this.setState({connection: connection && {
-            ...connection,
-            host_ip_addr: isPrivateIPv4(window.location.hostname) ? window.location.hostname : connection.host_ip_addr,
-        }})
+        this.setState({connection})
     }
 
     componentDidMount() {
@@ -219,20 +217,19 @@ class App extends Component {
     render(props, state) {
         return html`
             <div class="container">
-                <div class="ascii">
-                    <pre>     ░░  ░░░░░░  ░░    ░░ ░░░░░░   ░░░░░  ░░░    ░░  ░░░░░░ ░░░░░░░
+                <header class="app-header">
+                    <div class="app-brand">
+                        <pre class="ascii" role="img" aria-label="JoyDance">     ░░  ░░░░░░  ░░    ░░ ░░░░░░   ░░░░░  ░░░    ░░  ░░░░░░ ░░░░░░░
      ▒▒ ▒▒    ▒▒  ▒▒  ▒▒  ▒▒   ▒▒ ▒▒   ▒▒ ▒▒▒▒   ▒▒ ▒▒      ▒▒
      ▒▒ ▒▒    ▒▒   ▒▒▒▒   ▒▒   ▒▒ ▒▒▒▒▒▒▒ ▒▒ ▒▒  ▒▒ ▒▒      ▒▒▒▒▒
 ▓▓   ▓▓ ▓▓    ▓▓    ▓▓    ▓▓   ▓▓ ▓▓   ▓▓ ▓▓  ▓▓ ▓▓ ▓▓      ▓▓
  █████   ██████     ██    ██████  ██   ██ ██   ████  ██████ ███████
-                    </pre>
-                </div>
+                        </pre>
+                        <${WebSocketStatusIndicator} onClick=${this.connectWs} />
+                    </div>
+                </header>
 
-                <div onClick=${this.connectWs}>
-                    <${WebSocketStatusIndicator} />
-                </div>
-
-                <${Connections} config=${window.CONFIG} pairing_method=${state.connection?.pairing_method || window.CONFIG.pairing_method} onSelect=${this.handleConnectionSelect} />
+                <${Connections} config=${window.CONFIG} selected=${state.connection} onSelect=${this.handleConnectionSelect} />
                 <${SearchInputField} />
 
                 <div class="pure-u-1 controllers">
@@ -242,9 +239,12 @@ class App extends Component {
                     />
                 </div>
             </div>
-            <div class="footer">
+            <footer class="footer">
                 <a href="https://github.com/kzvdar42/joydance" target="_blank">${window.VERSION}</a>
-            </div>
+                <span aria-hidden="true">·</span>
+                <a href="https://github.com/kzvdar42/joydance/issues/new"
+                    target="_blank" rel="noopener noreferrer">Report a bug</a>
+            </footer>
         `
     }
 }

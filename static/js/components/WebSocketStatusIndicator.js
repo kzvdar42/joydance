@@ -2,6 +2,12 @@ import { Component } from '/js/preact.module.js';
 import { html } from '/js/utils.js';
 import { WebSocketState } from '/js/consts.js';
 
+const statusLabels = {
+    [WebSocketState.CONNECTED]: 'Connected',
+    [WebSocketState.RECONNECTING]: 'Reconnecting',
+    [WebSocketState.DISCONNECTED]: 'Disconnected',
+};
+
 export default class WebSocketStatusIndicator extends Component {
     constructor(props) {
         super(props);
@@ -9,27 +15,26 @@ export default class WebSocketStatusIndicator extends Component {
             status: WebSocketState.DISCONNECTED
         };
 
-        this.checkWebSocketStatus = this.checkWebSocketStatus.bind(this);
+        this.statusHandlers = {
+            ws_connected: () => this.setState({ status: WebSocketState.CONNECTED }),
+            ws_reconnecting: () => this.setState({ status: WebSocketState.RECONNECTING }),
+            ws_disconnected: () => this.setState({ status: WebSocketState.DISCONNECTED }),
+        };
     }
 
     componentDidMount() {
-        window.mitty.on('ws_connected', () => this.setState({ status: WebSocketState.CONNECTED }));
-        window.mitty.on('ws_reconnecting', () => this.setState({ status: WebSocketState.RECONNECTING }));
-        window.mitty.on('ws_disconnected', () => this.setState({ status: WebSocketState.DISCONNECTED }));
+        for (const [event, handler] of Object.entries(this.statusHandlers)) window.mitty.on(event, handler);
     }
 
-    checkWebSocketStatus() {
-        switch (this.state.status) {
-            case WebSocketState.CONNECTED:
-                return html`<span title="Connected" class="ws-status">🟢</span>`;
-            case WebSocketState.RECONNECTING:
-                return html`<span title="Reconnecting..." class="ws-status">🟡</span>`;
-            case WebSocketState.DISCONNECTED:
-                return html`<span title="Disconnected" class="ws-status">🔴</span>`;
-        }
+    componentWillUnmount() {
+        for (const [event, handler] of Object.entries(this.statusHandlers)) window.mitty.off(event, handler);
     }
 
-    render() {
-        return html`<div class="ws-status">${this.checkWebSocketStatus()}</div>`;
+    render({ onClick }, { status }) {
+        const label = statusLabels[status];
+        const state = label.toLowerCase();
+        const action = status === WebSocketState.DISCONNECTED ? 'Server disconnected. Reconnect to JoyDance' : `Server ${state}`;
+        return html`<button type="button" class="ws-status" data-status=${state}
+            title=${label} aria-label=${action} onClick=${onClick}></button>`;
     }
 }

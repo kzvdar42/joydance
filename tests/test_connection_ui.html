@@ -16,7 +16,7 @@ try {
     render(html`<${Controllers} controllers=${[{...controller,state:106,connection_requested:true,error_details:'The game did not finish the handshake within 15 seconds.'}]} />`, document.body);
     await settle();
     check(document.querySelector('.controller-state').textContent.includes('handshake'), 'The connection error reason must be visible');
-    check(document.querySelector('.button-group') === null && document.querySelector('.controllers-list button').textContent === 'Stop', 'Retrying connections must remain stoppable');
+    check(document.querySelector('.controller-actions > button').textContent === 'Stop', 'Retrying connections must remain stoppable');
     update({state:103,connection_requested:false,error_details:'Invalid or expired pairing code.'});
     await settle();
     check(document.querySelector('.controller-state').textContent === 'Invalid or expired pairing code.', 'Invalid codes must retain their own explanation');
@@ -24,7 +24,7 @@ try {
     update({state:4,connection_requested:true,error_details:null});
     await settle();
     check(document.querySelector('.controller-state').textContent === 'Connected!', 'Successful recovery must clear the old error');
-    check(document.querySelector('.button-group button').textContent === 'Disconnect', 'The recovered controller must show its normal controls');
+    check(document.querySelector('.controller-actions > button').textContent === 'Disconnect', 'The recovered controller must show its normal controls');
     document.body.prepend(Object.assign(document.createElement('p'), {id:'result',textContent:'PASS: connection errors show their reasons, retries can be stopped, and recovery clears old errors.'}));
 } catch (error) {
     document.body.prepend(Object.assign(document.createElement('pre'), {id:'result',textContent:'FAIL: ' + error.stack}));

@@ -43,14 +43,16 @@ const checkActionsLayout = row => {
         const icon = button.getBoundingClientRect();
         return icon.width === main.height && icon.height === main.height;
     }), 'Icon buttons must be square and match the text button height');
+    check(Math.abs(main.top - utility.top) < 1 && Math.abs(utility.left - main.right - 8) < 1,
+        'Connection and utility buttons must share a row with an 8px gap');
+    const device = row.querySelector('.controller-device').getBoundingClientRect();
     if (matchMedia('(max-width: 450px)').matches) {
-        check(Math.abs(main.top - utility.top) < 1 && Math.abs(utility.left - main.right - 8) < 1,
-            'Mobile connection and utility buttons must share a row with an 8px gap');
-        check(Math.abs(utility.right - actions.getBoundingClientRect().right) < 1,
+        check(main.top > device.bottom && Math.abs(main.left - device.left) < 1 &&
+            Math.abs(utility.right - actions.getBoundingClientRect().right) < 1,
             'Mobile actions must fill the available width');
     } else {
-        check(Math.abs(main.width - utility.width) < 1 && utility.top > main.bottom,
-            'Desktop connection button must match the combined utility button width');
+        check(main.top < device.bottom && main.left > row.querySelector('.controller-info').getBoundingClientRect().right,
+            'Desktop controller actions must sit beside the controller details');
     }
 };
 const refresh = () => document.querySelector('.btn-refresh');
@@ -64,6 +66,14 @@ try {
     window.testSocket.onopen({});
     reply(controllers);
     await settle();
+    await document.fonts.ready;
+    const logo = document.querySelector('.ascii').getBoundingClientRect();
+    const statusButton = document.querySelector('button.ws-status');
+    const light = statusButton.getBoundingClientRect();
+    check(statusButton.title === 'Connected' && Math.abs(logo.top - light.bottom - 4) < 1 &&
+        Math.abs(light.left - logo.right - 4) < 1, 'The server light must sit 4px from both logo edges');
+    check([...document.fonts].some(font => font.family === 'Chakra Petch' && font.status === 'loaded'),
+        'The bundled UI typeface must load');
     check(listeners(updateEvent) === 3, 'Each row must have one state listener');
     check(listeners(settingsEvent) === 3, 'Each settings popup must have one save listener');
     check(refresh().querySelector('svg[aria-hidden="true"]') && refresh().getAttribute('aria-label') === 'Refresh controllers',
@@ -73,6 +83,10 @@ try {
     const settingsButton = settingsRow.querySelector('.controller-settings-button');
     const rumbleButton = settingsRow.querySelector('.controller-rumble-button');
     checkActionsLayout(settingsRow);
+    const name = settingsRow.querySelector('.controller-name');
+    const battery = name.querySelector('.battery-level');
+    check(battery && battery.getBoundingClientRect().left > name.firstElementChild.getBoundingClientRect().right,
+        'The battery icon must sit beside the controller name');
     check(rumbleButton.nextElementSibling === settingsButton && rumbleButton.title === 'Rumble on',
         'Idle controllers must show the rumble icon immediately before Settings');
     check(!rumbleButton.querySelector('path[stroke]'), 'Enabled rumble must use the unslashed icon');
@@ -166,7 +180,7 @@ try {
     await settle();
     const icons = [...document.querySelectorAll('.controllers-list .controller-color')];
     check(icons.map(icon=>icon.getAttribute('aria-label')).join(',') === 'Joy-Con left,Joy-Con right,Pro Controller', 'All icon variants must render');
-    check(icons[2].getBoundingClientRect().width === 48 && icons[2].getBoundingClientRect().height === 36, 'Pro icon size changed');
+    check(icons[2].getBoundingClientRect().width === 40 && icons[2].getBoundingClientRect().height === 30, 'Pro icon must use the compact size');
 
     const requests = sent.length;
     const refreshPath = refresh().querySelector('path').getAttribute('d');
@@ -286,6 +300,8 @@ try {
         check(document.querySelector('.controller-pro').closest('li').querySelector('.controller-state').textContent === 'Connected!', 'The list received after browser reconnection must update existing rows');
         window.testSocket.close();
         check(retries.size === 1, 'Current socket close must schedule recovery');
+        await settle();
+        check(statusButton.getAttribute('aria-label').includes('Reconnect'), 'Disconnected status must expose manual recovery');
         document.querySelector('.ws-status').click();
         check(retries.size === 0 && sockets.length === beforeRetry + 2, 'Manual recovery must cancel the pending retry');
         document.querySelector('.ws-status').click();

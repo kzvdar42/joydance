@@ -28,13 +28,17 @@ const check = (condition, message) => { if (!condition) throw new Error(message)
 try {
     await import('/js/app.js');
     await settle();
-    document.querySelector('.connections-list button').click();
+    document.querySelector('.connection-summary [aria-label="Edit selected connection"]').click();
     await settle();
     check(document.querySelector('#stacked-state').value === 'jd23', 'Saved JD23+ selection missing');
     check(!document.querySelector('#ipAddr'), 'JD23+ must not require a host IP');
     const code = document.querySelector('#pairingCode');
     check(code.maxLength === 11 && code.value === 'AB-CD-12-34' && code.checkValidity(), 'Grouped eight-character code field missing');
-    check(getComputedStyle(code).boxShadow === 'none' && code.getBoundingClientRect().height === 40,
+    const codeStyle = getComputedStyle(code);
+    check(codeStyle.fontFamily.startsWith('Archivo') && codeStyle.fontWeight === '700' &&
+        codeStyle.fontStretch === '75%' && codeStyle.fontVariantNumeric === 'slashed-zero',
+        'Pairing fields must use condensed Archivo Bold with slashed zero');
+    check(codeStyle.boxShadow === 'none' && code.getBoundingClientRect().height === 40,
         'Pairing fields must use the flat input style');
     code.focus();
     code.value = '';
@@ -75,7 +79,7 @@ try {
     await settle();
     const request = requests.find(item => item.cmd === 'connect_controller');
     check(alerts.length === 0 && request?.data.pairing_code === '01234567' && request.data.pairing_method === 'jd23', 'Connect was blocked or sent the wrong protocol/code');
-    document.querySelector('.connections-list button').click();
+    document.querySelector('.connection-summary [aria-label="Edit selected connection"]').click();
     await settle();
     const method = document.querySelector('#stacked-state');
     method.value = 'jdnow';

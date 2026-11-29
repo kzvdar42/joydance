@@ -34,7 +34,7 @@ try {
     }
     await import('/js/app.js');
     await settle();
-    document.querySelector('.connections-list button').click();
+    document.querySelector('.connection-summary [aria-label="Edit selected connection"]').click();
     await settle();
     check(document.querySelector('option[value="jdmo"]')?.textContent.includes('JDMO 2021'), 'JDMO must be selectable');
     check(document.querySelector('#stacked-state').value === 'jdmo', 'Saved JDMO selection must be restored');
