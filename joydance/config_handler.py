@@ -333,10 +333,9 @@ class ConfigHandler:
         if config_path is not None:
             config_folder = os.path.dirname(config_path)
             try:
-                if config_folder:
-                    os.makedirs(config_folder, exist_ok=True)
+                os.makedirs(config_folder, exist_ok=True)
                 with tempfile.NamedTemporaryFile(
-                    mode="w", encoding="utf-8", dir=config_folder or ".", delete_on_close=False,
+                    mode="w", encoding="utf-8", dir=config_folder, delete_on_close=False,
                 ) as fp:
                     self._parser.write(fp)
                     # Windows requires closing the file before replacing it.
