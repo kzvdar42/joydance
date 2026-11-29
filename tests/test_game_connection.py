@@ -85,7 +85,7 @@ class GameConnectionTests(unittest.IsolatedAsyncioTestCase):
         return session
 
     async def test_jdmo_local_match_bypasses_online_pairing(self):
-        game = self.make_game(JustDanceGameV2, pairing_method=PairingMethod.JDMO.value)
+        game = self.make_game(JustDanceGameV2, pairing_method=PairingMethod.JDMO)
         game.requires_punch_pairing = True
         game.tls_certificate = "old certificate"
         with (
@@ -142,7 +142,7 @@ class GameConnectionTests(unittest.IsolatedAsyncioTestCase):
     async def test_jdmo_pairing_and_punch_requests_use_the_mod_service(self):
         for punch in (False, True):
             with self.subTest(punch=punch):
-                game = self.make_game(JustDanceGameV2, pairing_method=PairingMethod.JDMO.value)
+                game = self.make_game(JustDanceGameV2, pairing_method=PairingMethod.JDMO)
                 session = self.http_session(body=json.dumps({"pairingUrl": "http://127.0.0.1:8080"}))
                 method = game.send_initiate_punch_pairing if punch else game.send_pairing_code
                 with patch("joydance.games.v2.jdmo_pairing.aiohttp.ClientSession", return_value=session) as factory:
@@ -168,7 +168,7 @@ class GameConnectionTests(unittest.IsolatedAsyncioTestCase):
                 (503, "Service unavailable", False),
             ):
                 with self.subTest(punch=punch, status=status, body=body):
-                    game = self.make_game(JustDanceGameV2, pairing_method=PairingMethod.JDMO.value)
+                    game = self.make_game(JustDanceGameV2, pairing_method=PairingMethod.JDMO)
                     session = self.http_session()
                     session.request.side_effect = [
                         self.http_session(status=status, body=body).get.return_value,
@@ -191,7 +191,7 @@ class GameConnectionTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_jdmo_service_transport_failures_keep_the_correct_phase(self):
         for punch in (False, True):
-            game = self.make_game(JustDanceGameV2, pairing_method=PairingMethod.JDMO.value)
+            game = self.make_game(JustDanceGameV2, pairing_method=PairingMethod.JDMO)
             session = self.http_session()
             session.request.side_effect = TimeoutError()
             with patch("joydance.games.v2.jdmo_pairing.aiohttp.ClientSession", return_value=session):
@@ -222,13 +222,13 @@ class GameConnectionTests(unittest.IsolatedAsyncioTestCase):
             "ws://user:password@localhost", "ws://localhost/#fragment",
         ))):
             with self.subTest(response=response):
-                game = self.make_game(JustDanceGameV2, pairing_method=PairingMethod.JDMO.value)
+                game = self.make_game(JustDanceGameV2, pairing_method=PairingMethod.JDMO)
                 with patch("joydance.games.v2.jdmo_pairing.aiohttp.ClientSession", return_value=self.http_session(body=json.dumps(response))):
                     with self.assertRaisesRegex(GameConnectionError, "Invalid console address"):
                         await game.send_pairing_code()
 
     async def test_only_jdmo_skips_ubisoft_authentication_and_keeps_punch_pairing(self):
-        for method in (PairingMethod.DEFAULT.value, PairingMethod.JDMO.value):
+        for method in (PairingMethod.DEFAULT, PairingMethod.JDMO):
             game = self.make_game(JustDanceGameV2, pairing_method=method)
             game.requires_punch_pairing = True
             with (
@@ -238,7 +238,7 @@ class GameConnectionTests(unittest.IsolatedAsyncioTestCase):
                 patch.object(game, "connect_ws", new=AsyncMock()) as connect,
             ):
                 await game.pair()
-            self.assertEqual(token.await_count, int(method == PairingMethod.DEFAULT.value))
+            self.assertEqual(token.await_count, int(method == PairingMethod.DEFAULT))
             code.assert_awaited_once()
             punch.assert_awaited_once_with(on_listening=game.send_initiate_punch_pairing)
             connect.assert_awaited_once()
@@ -259,7 +259,7 @@ class GameConnectionTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(connect.call_args.kwargs["server_hostname"], "127.0.0.1" if scheme == "wss" else None)
 
     async def test_v2_completes_a_real_plaintext_handshake(self):
-        game = self.make_game(JustDanceGameV2, pairing_method=PairingMethod.JDMO.value)
+        game = self.make_game(JustDanceGameV2, pairing_method=PairingMethod.JDMO)
         ready, release = asyncio.Event(), asyncio.Event()
 
         async def server(websocket):

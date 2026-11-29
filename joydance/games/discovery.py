@@ -21,12 +21,12 @@ _discovery_lock = asyncio.Lock()
 def _parse_console(info, address):
     if not isinstance(info, dict) or not is_local_ipv4(address):
         return None
-    if info.get("protocol") == WS_SUBPROTOCOLS[WsSubprotocolVersion.V2.value]:
+    if info.get("protocol") == WS_SUBPROTOCOLS[WsSubprotocolVersion.V2]:
         code = info.get("pairingCode")
         if isinstance(code, str) and re.fullmatch(r"[0-9]{6}", code):
             # V2 relays advertise a code, not their own address as the game endpoint.
             return {"name": "Just Dance", "protocol": "v2", "pairing_code": code}
-    elif info.get("protocol") == WS_SUBPROTOCOLS[WsSubprotocolVersion.V1.value]:
+    elif info.get("protocol") == WS_SUBPROTOCOLS[WsSubprotocolVersion.V1]:
         title = info.get("titleId")
         if not isinstance(title, str) or not title.strip():
             return None

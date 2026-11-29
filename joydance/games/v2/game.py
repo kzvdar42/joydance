@@ -192,7 +192,7 @@ class JustDanceGameV2(JustDanceGameAbstract):
         self.headers["Authorization"] = "Ubi_v1 " + ticket
 
     async def send_pairing_code(self):
-        if self.pairing_method == PairingMethod.JDMO.value:
+        if self.pairing_method == PairingMethod.JDMO:
             address = await discover_jdmo_game(self.pairing_code, self.host_ip_addr)
             if address:
                 # shortcut: local JDMO 2021 PC uses plaintext V2 on 8080; revisit if its listener changes.
@@ -233,7 +233,7 @@ class JustDanceGameV2(JustDanceGameAbstract):
                     # Use the accepted peer for private addresses advertised behind NAT.
                     server_hostname = self.console_conn.getpeername()[0]
 
-            subprotocol = WS_SUBPROTOCOLS[WsSubprotocolVersion.V2.value]
+            subprotocol = WS_SUBPROTOCOLS[WsSubprotocolVersion.V2]
             logger.debug(
                 f"{self.controller.serial}: V2 connecting to {self.pairing_url} with subprotocol {subprotocol}, server_hostname: {server_hostname}"
             )
@@ -271,7 +271,7 @@ class JustDanceGameV2(JustDanceGameAbstract):
                 )
                 self.pairing_url = f"wss://{self.console_ip_addr}:8080/smartphone"
             else:
-                if self.pairing_method != PairingMethod.JDMO.value:
+                if self.pairing_method != PairingMethod.JDMO:
                     await self.on_state_changed(
                         {"state": PairingState.GETTING_TOKEN.value}
                     )

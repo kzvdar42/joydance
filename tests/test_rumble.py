@@ -103,7 +103,7 @@ class RumbleTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_jdmo_empty_feedback_does_not_start_rumble(self):
         game = self.make_game(JustDanceGameV2)
-        game.pairing_method = PairingMethod.JDMO.value
+        game.pairing_method = PairingMethod.JDMO
         message = {"__class": "JD_PlaySound_ConsoleCommandData", "soundIndex": 0}
         try:
             await game.on_message(json.dumps(message))
@@ -116,7 +116,7 @@ class RumbleTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_jdmo_empty_feedback_does_not_interrupt_an_active_effect(self):
         game = self.make_game(JustDanceGameV2)
-        game.pairing_method = PairingMethod.JDMO.value
+        game.pairing_method = PairingMethod.JDMO
         started = asyncio.Event()
         game.controller.joycon.rumble_two_band.side_effect = lambda *args: started.set()
         try:

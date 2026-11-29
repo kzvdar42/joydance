@@ -49,7 +49,7 @@ async def request_pairing(path, *, headers, pairing_code, payload=None):
 
 async def _is_game_endpoint(address):
     """Check the V2 WebSocket upgrade without sending Hello or joining a player."""
-    protocol = WS_SUBPROTOCOLS[WsSubprotocolVersion.V2.value]
+    protocol = WS_SUBPROTOCOLS[WsSubprotocolVersion.V2]
     try:
         async with connect(
             f"ws://{address}:{GAME_PORT}/smartphone", subprotocols=[protocol],
@@ -66,7 +66,7 @@ async def discover_jdmo_game(pairing_code, host_ip):
         async with aclosing(discovery_replies(host_ip)) as replies:
             async for info, address in replies:
                 if (info.get("pairingCode") != pairing_code
-                        or info.get("protocol") != WS_SUBPROTOCOLS[WsSubprotocolVersion.V2.value]
+                        or info.get("protocol") != WS_SUBPROTOCOLS[WsSubprotocolVersion.V2]
                         or address in checked):
                     continue
                 checked.add(address)

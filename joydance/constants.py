@@ -1,4 +1,4 @@
-from enum import Enum
+from enum import Enum, StrEnum
 
 JOYDANCE_VERSION = "1.0.0"
 UBI_APP_ID = "210da0fb-d6a5-4ed1-9808-01e86f0de7fb"
@@ -31,18 +31,18 @@ class PairingState(Enum):
     ERROR_CONSOLE_CONNECTION = 106
 
 
-class WsSubprotocolVersion(Enum):
+class WsSubprotocolVersion(StrEnum):
     V1 = "v1"
     V2 = "v2"
 
 
 WS_SUBPROTOCOLS = {
-    WsSubprotocolVersion.V1.value: "v1.phonescoring.jd.ubisoft.com",
-    WsSubprotocolVersion.V2.value: "v2.phonescoring.jd.ubisoft.com",
+    WsSubprotocolVersion.V1: "v1.phonescoring.jd.ubisoft.com",
+    WsSubprotocolVersion.V2: "v2.phonescoring.jd.ubisoft.com",
 }
 
 
-class WsCommand(Enum):
+class WsCommand(StrEnum):
     GET_CONNECTIONS = "get_connections"
     GET_CONTROLLER_LIST = "get_controller_list"
     CONNECT_CONTROLLER = "connect_controller"
@@ -58,7 +58,7 @@ class WsCommand(Enum):
     SAVE_CONTROLLER_SETTINGS = "save_controller_settings"
 
 
-class PairingMethod(Enum):
+class PairingMethod(StrEnum):
     DEFAULT = "default"
     FAST = "fast"
     OLD = "old"
@@ -67,7 +67,7 @@ class PairingMethod(Enum):
     JDNOW = "jdnow"
 
 
-class UiLayer(Enum):
+class UiLayer(StrEnum):
     MAIN = "main"
     POPUP = "popup"
 
@@ -153,7 +153,7 @@ V2_INPUT_MAPPING_KEYS = {
 V2_TAKEOVER_HOLD_DURATION = 2.0
 
 
-class JoyConButton(Enum):
+class JoyConButton(StrEnum):
     # Joy-Con (L)
     UP = "up"
     RIGHT = "right"

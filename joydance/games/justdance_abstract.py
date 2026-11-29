@@ -55,7 +55,7 @@ class JustDanceGameAbstract(AbstractGameWrapper, ABC):
         accel_max_range=ACCEL_MAX_RANGE,
         on_state_changed=None,
         on_game_message=None,
-        pairing_method=PairingMethod.DEFAULT.value,
+        pairing_method=PairingMethod.DEFAULT,
     ):
         super().__init__(on_state_changed, on_game_message)
         self.controller = controller
@@ -613,7 +613,7 @@ class JustDanceGameAbstract(AbstractGameWrapper, ABC):
         elif __class == "JD_PlaySound_ConsoleCommandData":
             sound_index = message.get("soundIndex", 0)
             # JDMO uses 0 for Empty; other pairing modes retain the legacy coach cue.
-            if sound_index != 0 or self.pairing_method != PairingMethod.JDMO.value:
+            if sound_index != 0 or self.pairing_method != PairingMethod.JDMO:
                 await self._stop_rumble()
                 self._rumble_task = asyncio.create_task(self._play_rumble(sound_index))
         elif __class == "JD_PhoneDataCmdSyncEnd":

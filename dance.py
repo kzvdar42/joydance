@@ -141,13 +141,13 @@ async def connect_controller(app, ws, data) -> None:
         controller = app["controllers"][serial]
 
         pairing_method = data["pairing_method"]
-        is_jdnow = pairing_method == PairingMethod.JDNOW.value
+        is_jdnow = pairing_method == PairingMethod.JDNOW
         host_ip_addr = data["host_ip_addr"]
         console_ip_addr = data["console_ip_addr"]
         pairing_code = data["pairing_code"]
         console_options = {}
         if data.get("console_url") is not None:
-            if pairing_method != PairingMethod.OLD.value:
+            if pairing_method != PairingMethod.OLD:
                 raise ValueError("Discovered addresses are only used for legacy connections.")
             console_url = normalize_console_url(data["console_url"])
             if urlparse(console_url).hostname != console_ip_addr:
@@ -436,14 +436,14 @@ async def connections_handler(request):
 
 async def ws_send_response(ws, cmd, data):
     resp = {
-        "cmd": "resp_" + cmd.value,
+        "cmd": "resp_" + cmd,
         "data": data,
     }
     # Ensure ws is not closed before sending
     if not ws.closed:
         await ws.send_json(resp)
     else:
-        logger.warning(f"Attempted to send to a closed websocket. CMD: {cmd.value}")
+        logger.warning(f"Attempted to send to a closed websocket. CMD: {cmd}")
 
 
 async def ws_broadcast_response(app, cmd, data):
@@ -453,7 +453,7 @@ async def ws_broadcast_response(app, cmd, data):
         try:
             await ws_send_response(ws, cmd, data)
         except Exception:
-            logger.exception("Error sending browser update: %s", cmd.value)
+            logger.exception("Error sending browser update: %s", cmd)
 
 
 async def toggle_rumble(app, ws, data):
@@ -512,7 +512,7 @@ async def websocket_handler(request):
                     msg_data = msg.json()
                     cmd = WsCommand(msg_data["cmd"])
                     data = msg_data.get("data", {})
-                    logger.debug("got ws command %s", cmd.value)
+                    logger.debug("got ws command %s", cmd)
                 except (ValueError, KeyError) as e:
                     logger.error("Invalid message format: %s", e)
                     continue
@@ -526,7 +526,7 @@ async def websocket_handler(request):
                     elif cmd in {WsCommand.SEARCH_INPUT, WsCommand.SELECT_SONG, WsCommand.RENAME_PLAYER}:
                         serial = data.get("controller_serial")
                         if not isinstance(serial, str) or serial not in request.app["joydance_connections"]:
-                            logger.warning("%s received for unknown controller: %s", cmd.value, serial)
+                            logger.warning("%s received for unknown controller: %s", cmd, serial)
                             continue
                         joydance = request.app["joydance_connections"][serial]
                         if isinstance(joydance, JustDanceGameNow):

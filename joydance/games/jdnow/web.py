@@ -94,6 +94,6 @@ async def handle_action(game, ws, cmd, data, *, send_response):
             await game.rename_player(name)
             await send_response(ws, cmd, {"serial": serial, "submitted_name": name})
     except (ValueError, GameConnectionError) as error:
-        logger.warning("%s: JDN web action=%s failed: %s", serial, cmd.value, error)
+        logger.warning("%s: JDN web action=%s failed: %s", serial, cmd, error)
         field = "player_rename_feedback" if cmd == WsCommand.RENAME_PLAYER else "song_search_feedback"
         await game.on_state_changed({field: {"text": str(error), "error": True}})

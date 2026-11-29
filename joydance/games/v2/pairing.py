@@ -39,7 +39,7 @@ async def get_access_token():
 
 
 async def resolve_pairing_code(*, pairing_method, pairing_code, headers):
-    if pairing_method == PairingMethod.JDMO.value:
+    if pairing_method == PairingMethod.JDMO:
         json_body = await jdmo_pairing.request_pairing("pairing-info", headers=headers, pairing_code=pairing_code)
     else:
         url = "https://prod.just-dance.com/sessions/v1/pairing-info"
@@ -78,7 +78,7 @@ async def send_initiate_punch_pairing(*, pairing_method, pairing_code, headers, 
         "mobilePort": host_port,
     }
 
-    if pairing_method == PairingMethod.JDMO.value:
+    if pairing_method == PairingMethod.JDMO:
         await jdmo_pairing.request_pairing(
             "initiate-punch-pairing", headers=headers, pairing_code=pairing_code, payload=json_payload,
         )

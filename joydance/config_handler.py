@@ -79,7 +79,7 @@ class ConfigHandler:
             raise ValueError("Invalid connection identifier.")
         if data.get("console_url") is not None:
             url = normalize_console_url(data["console_url"])
-            if connection["pairing_method"] != PairingMethod.OLD.value or urlparse(url).hostname != connection["console_ip_addr"]:
+            if connection["pairing_method"] != PairingMethod.OLD or urlparse(url).hostname != connection["console_ip_addr"]:
                 raise ValueError("Discovered address does not match the connection settings.")
             connection["console_url"] = url
         return connection

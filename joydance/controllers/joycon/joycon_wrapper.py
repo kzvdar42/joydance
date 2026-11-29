@@ -83,7 +83,7 @@ class JoyConWrapper(AbstractControllerWrapper):
     def is_command_pressed(self, cmd):
         button_mapping = PRO_BUTTON_MAPPING if self.is_pro() else BUTTON_MAPPING
         return self.is_connected() and any(
-            cmd in commands and bool(getattr(self.joycon, button.value, 0))
+            cmd in commands and bool(getattr(self.joycon, button, 0))
             for button, commands in button_mapping.items()
         )
 

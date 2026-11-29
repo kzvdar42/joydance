@@ -226,7 +226,7 @@ class JustDanceGameV1(JustDanceGameAbstract):
                 f"{self.controller.serial}: V1 connect_ws expects ws:// pairing_url, got {self.pairing_url}"
             )
 
-        subprotocol = WS_SUBPROTOCOLS[WsSubprotocolVersion.V1.value]
+        subprotocol = WS_SUBPROTOCOLS[WsSubprotocolVersion.V1]
         try:
             logger.debug(
                 "%s: V1 connecting to %s with subprotocol %s", self.controller.serial, self.pairing_url, subprotocol

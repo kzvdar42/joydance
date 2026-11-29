@@ -8,12 +8,12 @@ from .v2.game import JustDanceGameV2
 
 
 _GAME_CLASSES = {
-    PairingMethod.OLD.value: JustDanceGameV1,
-    PairingMethod.DEFAULT.value: JustDanceGameV2,
-    PairingMethod.FAST.value: JustDanceGameV2,
-    PairingMethod.JDMO.value: JustDanceGameV2,
-    PairingMethod.JD23.value: JustDanceGame2023,
-    PairingMethod.JDNOW.value: JustDanceGameNow,
+    PairingMethod.OLD: JustDanceGameV1,
+    PairingMethod.DEFAULT: JustDanceGameV2,
+    PairingMethod.FAST: JustDanceGameV2,
+    PairingMethod.JDMO: JustDanceGameV2,
+    PairingMethod.JD23: JustDanceGame2023,
+    PairingMethod.JDNOW: JustDanceGameNow,
 }
 
 
