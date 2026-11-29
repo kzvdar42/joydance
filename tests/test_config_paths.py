@@ -28,9 +28,9 @@ class ConfigLocationTests(unittest.TestCase):
 
     def test_controller_settings_are_validated_saved_and_rolled_back_on_failure(self):
         config = ConfigHandler(str(self.local))
-        defaults = {"idle_imu_shutdown": True, "gyro_shutdown": False}
+        defaults = {"idle_imu_shutdown": True, "gyro_shutdown": True}
         self.assertEqual(config.get_controller_settings("left"), defaults)
-        settings = {"idle_imu_shutdown": False, "gyro_shutdown": True}
+        settings = {"idle_imu_shutdown": False, "gyro_shutdown": False}
         config.save_controller_settings("left", settings)
         reloaded = ConfigHandler(str(self.local))
         self.assertEqual(reloaded.get_controller_settings("left"), settings)

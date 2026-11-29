@@ -29,7 +29,7 @@ class ConfigHandler:
         "console_ip_addr": "",
         "pairing_code": "",
     }
-    DEFAULT_CONTROLLER_SETTINGS = {"idle_imu_shutdown": True, "gyro_shutdown": False}
+    DEFAULT_CONTROLLER_SETTINGS = {"idle_imu_shutdown": True, "gyro_shutdown": True}
 
     def __init__(self, cfg_paths: list[str] | str):
         if isinstance(cfg_paths, str):

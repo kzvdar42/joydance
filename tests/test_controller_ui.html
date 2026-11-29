@@ -26,7 +26,7 @@ const controllers = [
     {serial:'right',name:'JoyCon R',controller_type:'joycon_right',color:'#ef483e'},
     {serial:'pro',name:'Pro Controller',controller_type:'pro_controller',color:'#383638',color_buttons:'#222'},
 ].map(controller=>({...controller,state:0,battery_level:4,rumble_enabled:true,
-    motion_settings:{idle_imu_shutdown:true,gyro_shutdown:false},gyro_shutdown_available:false}));
+    motion_settings:{idle_imu_shutdown:true,gyro_shutdown:true},gyro_shutdown_available:true}));
 const settle = () => new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
 const check = (condition, message) => { if (!condition) throw new Error(message); };
 const checkActionsLayout = row => {
@@ -115,13 +115,13 @@ try {
     check(settingsPanel.contains(document.activeElement), 'Opening settings must move keyboard focus into the popup');
     check(settingsPanel.querySelector('[name="idle_imu_shutdown"]').checked, 'Idle IMU shutdown must default to on');
     const gyro = settingsPanel.querySelector('[name="gyro_shutdown"]');
-    check(!gyro.checked, 'Gyro shutdown must default to off');
+    check(gyro.checked, 'Accelerometer only must default to on');
     check(gyro.getBoundingClientRect().width < 30, 'Checkboxes must retain their normal width beside the labels');
     gyro.click();
     await settle();
     settingsPanel.querySelector('form').requestSubmit();
     await settle();
-    check(sent.at(-1).cmd === WsCommand.SAVE_CONTROLLER_SETTINGS && sent.at(-1).data.settings.gyro_shutdown,
+    check(sent.at(-1).cmd === WsCommand.SAVE_CONTROLLER_SETTINGS && sent.at(-1).data.settings.gyro_shutdown === false,
         'Settings form must send the selected controller and checkbox values');
     window.mitty.emit(settingsEvent, {controller_serial:'right'});
     await settle();
