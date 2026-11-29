@@ -386,7 +386,7 @@ async def html_handler(request):
         "CONFIG": config_handler.data,
         "CONNECTIONS": config_handler.connections,
         "PAIRING_RULES": PAIRING_RULES,
-        "VERSION": JOYDANCE_VERSION,
+        "VERSION": f"v{JOYDANCE_VERSION}",
     }
     with open(get_static_path("static/index.html"), "r", encoding="utf-8") as f:
         html = re.sub(

@@ -1,6 +1,6 @@
 from enum import Enum
 
-JOYDANCE_VERSION = "0.6.0-beta3"
+JOYDANCE_VERSION = "1.0.0"
 UBI_APP_ID = "210da0fb-d6a5-4ed1-9808-01e86f0de7fb"
 UBI_SKU_ID = "jdcompanion-android"
 # Melody Online Controller 1.1.0 uses this service for code and punch pairing.
