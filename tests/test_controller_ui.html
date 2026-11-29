@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- Copy into static/ and serve static/ to run this browser regression check. No hardware or live WebSocket is used. -->
-<html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="/css/pure-min.css"><link rel="stylesheet" href="/css/app.css">
 <script src="/js/mitt.umd.js"></script><title>Controller UI regression check</title></head>
 <body><script type="module">
@@ -11,6 +11,10 @@ import { WsCommand } from '/js/consts.js';
 
 window.PAIRING_RULES = await (await fetch('/pairing_rules.json')).json();
 window.CONFIG = {pairing_method:'default',host_ip_addr:'192.168.1.2',console_ip_addr:'192.168.1.3',pairing_code:'123456'};
+window.CONNECTIONS = [
+    {...window.CONFIG, id:'a'.repeat(32), name:'Living room'},
+    {...window.CONFIG, id:'b'.repeat(32), name:'Practice room', pairing_code:'654321'},
+];
 window.VERSION = 'UI regression check';
 const sent = [];
 const sockets = [];
@@ -230,8 +234,15 @@ try {
     check(proRow.querySelector('.controller-state').textContent === 'Ready to connect' && !proRow.querySelector('.player-info'), 'New snapshots must clear omitted player details and restore the ready status');
     window.testSocket.onmessage({data:JSON.stringify({cmd:updateEvent,data:{...controllers[2],state:4,rumble_enabled:true}})});
     await settle();
-    window.mitty.emit('update_code', '654321');
+    const connectionToggle = document.querySelector('.connection-toggle');
+    check(connectionToggle.querySelector('strong').textContent === 'Living room', 'Start with the current connection selected');
+    connectionToggle.click();
     await settle();
+    const practiceRoom = [...document.querySelectorAll('.connection-choice')].find(
+        choice => choice.querySelector('strong').textContent === 'Practice room');
+    practiceRoom.click();
+    await settle();
+    check(connectionToggle.querySelector('strong').textContent === 'Practice room', 'Choosing another connection must update the parent');
     check(proRow.querySelector('.controller-state').textContent === 'Connected to game', 'Unrelated parent updates must preserve live controller state');
     window.mitty.emit(updateEvent, {serial:'pro',state:10,game_reconnecting:true,connection_requested:true});
     await settle();
