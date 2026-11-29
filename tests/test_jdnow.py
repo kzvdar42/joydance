@@ -1338,6 +1338,16 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
         instance.ws.send.assert_not_awaited()
         self.assertEqual(instance._score_pointer, 0.5)
 
+    def test_motion_window_matches_full_buffer_scan(self):
+        instance = game()
+        self.assertEqual(instance._motion_in_window(10, 20), [])
+        instance._motion.extend((timestamp, index, 0, 0)
+                                for index, timestamp in enumerate((0, 9, 10, 16, 20, 20, 21, 100)))
+        for earliest, latest in ((-10, -1), (0, 100), (10, 20), (20, 20), (22, 99), (101, 120)):
+            with self.subTest(earliest=earliest, latest=latest):
+                expected = [sample for sample in instance._motion if earliest <= sample[0] <= latest]
+                self.assertEqual(instance._motion_in_window(earliest, latest), expected)
+
     async def test_video_delay_retries_an_in_flight_move_with_corrected_timing(self):
         instance = game()
         instance.should_start_accelerometer = instance.is_connected = True

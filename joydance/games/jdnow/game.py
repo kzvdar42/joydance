@@ -596,6 +596,18 @@ class JustDanceGameNow(JustDanceGameAbstract):
         async with self._score_lock:
             await self._score_moves(flush)
 
+    def _motion_in_window(self, earliest, latest):
+        samples = []
+        # Motion timestamps are appended in order, so older samples cannot match.
+        for sample in reversed(self._motion):
+            timestamp = sample[0]
+            if timestamp < earliest:
+                break
+            if timestamp <= latest:
+                samples.append(sample)
+        samples.reverse()
+        return samples
+
     async def _score_moves(self, flush):
         generation = self._generation
         padding = SCORING_WINDOW_MS + MOTION_EDGE_TOLERANCE_MS
@@ -610,7 +622,7 @@ class JustDanceGameNow(JustDanceGameAbstract):
             if (not flush and now <= deadline + MOTION_EDGE_TOLERANCE_MS
                     and (not self._motion or self._motion[-1][0] <= deadline)):
                 return
-            samples = [sample for sample in self._motion if start - padding <= sample[0] <= end + padding]
+            samples = self._motion_in_window(start - padding, end + padding)
             args = self._classifiers[move["name"]], samples, start, move["duration"], self._score_pointer
             if self._scoring_workers is None:
                 result, pointer, offset = await asyncio.to_thread(score_adaptive_move, *args)
