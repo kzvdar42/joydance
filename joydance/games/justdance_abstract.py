@@ -537,9 +537,9 @@ class JustDanceGameAbstract(AbstractGameWrapper, ABC):
 
     async def parse_phone_setup_data(self, message):
         setup_data = message.get("setupData")
+        input_setup = message.get("inputSetup")
         if not isinstance(setup_data, dict):
             # The app keeps the screen when only input setup or metadata is supplied.
-            input_setup = message.get("inputSetup")
             if isinstance(input_setup, dict):
                 await self.parse_input_setup_data(input_setup)
             return
@@ -548,11 +548,12 @@ class JustDanceGameAbstract(AbstractGameWrapper, ABC):
         layer = UiLayer.POPUP if message.get("isPopup") else UiLayer.MAIN
         if message.get("isPopup"):
             self.is_search_opened = False
+        # A screen update can omit inputSetup and leave the layer's permissions in place.
+        enabled = self._input_states[layer].enabled
+        if isinstance(input_setup, dict):
+            enabled = bool(input_setup.get("isEnabled"))
         state = UiInputState(
-            enabled=(
-                bool(message.get("inputSetup", {}).get("isEnabled"))
-                and setup_data.get("__class") != "JD_SimplePhoneUiData"
-            ),
+            enabled=enabled and setup_data.get("__class") != "JD_SimplePhoneUiData",
             carousel_enabled=bool(setup_data.get("mainCarousel", {}).get("isEnabled", True)),
         )
         if setup_data.get("gameplaySetup", {}).get("pauseSlider", {}):

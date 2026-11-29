@@ -760,6 +760,28 @@ class InputPermissionTests(unittest.IsolatedAsyncioTestCase):
     async def message(self, game, name, **data):
         await game.on_message(json.dumps({"__class": name, **data}))
 
+    async def test_screen_updates_without_input_setup_preserve_layer_permissions(self):
+        for game_class in (JustDanceGameV1, JustDanceGameV2):
+            with self.subTest(protocol=game_class.__name__):
+                game = self.make_game(game_class)
+                screen = {"setupData": {"__class": "JD_PhoneUiData"}}
+                await self.message(game, "JD_PhoneUiSetupData", **screen)
+                self.assertFalse(game.is_input_allowed)
+
+                await self.message(game, "InputSetup_ConsoleCommandData", isEnabled=True)
+                await self.message(game, "JD_PhoneUiSetupData", **screen)
+                self.assertTrue(game.is_input_allowed)
+                await self.message(game, "JD_PhoneUiSetupData", isPopup=True, **screen)
+                self.assertFalse(game.is_input_allowed)
+
+                await self.message(game, "InputSetup_ConsoleCommandData", isEnabled=True, applyOnPopup=True)
+                await self.message(game, "JD_PhoneUiSetupData", isPopup=True, inputSetup=None, **screen)
+                self.assertTrue(game.is_input_allowed)
+                await self.message(game, "JD_PhoneUiSetupData", isPopup=True, inputSetup={"isEnabled": False}, **screen)
+                self.assertFalse(game.is_input_allowed)
+                await self.message(game, "JD_ClosePopup_ConsoleCommandData")
+                self.assertTrue(game.is_input_allowed)
+
     async def test_partial_ui_updates_preserve_lobby_coaches_and_shortcuts(self):
         for game_class in (JustDanceGameV1, JustDanceGameV2):
             with self.subTest(protocol=game_class.__name__):

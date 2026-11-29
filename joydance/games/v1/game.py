@@ -165,7 +165,8 @@ class JustDanceGameV1(LegacyJDGame):
             self.item_actions = all_item_actions
             self.num_columns_per_row_id = num_columns_per_row_id
 
-        carousel_pos_setup = data.get("inputSetup", {}).get("carouselPosSetup", {})
+        input_setup = data.get("inputSetup")
+        carousel_pos_setup = input_setup.get("carouselPosSetup") if isinstance(input_setup, dict) else None
         if carousel_pos_setup:
             self.row_num = carousel_pos_setup["rowIndex"]
             self.col_num_per_row_id[self.row_num] = carousel_pos_setup["itemIndex"]

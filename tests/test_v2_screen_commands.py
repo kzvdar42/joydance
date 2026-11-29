@@ -44,6 +44,31 @@ class V2ScreenCommandTests(unittest.IsolatedAsyncioTestCase):
     async def message(self, name, **data):
         await self.game.on_message(json.dumps({"__class": name, **data}))
 
+    async def test_phone_tutorial_uses_game_input_and_finish_after_screen_updates(self):
+        right = {"__class": "JD_Input_PhoneCommandData", "input": Command.RIGHT.value}
+        tap = {"__class": "JD_Input_PhoneCommandData", "input": Command.ACCEPT.value}
+        finish = {"__class": "JD_Custom_PhoneCommandData", "identifier": Command.FTUE_FINISH.value}
+        self.game.ws = SimpleNamespace(state=State.OPEN, send=AsyncMock())
+        await self.game.on_message(json.dumps(input_collection({"RIGHT": right, "VALID": tap})))
+        await self.message("InputSetup_ConsoleCommandData", isEnabled=True)
+
+        await self.message("JD_PhoneUiSetupData", setupData={
+            "__class": "JD_PhoneUiData", "ftueSetup": {"currentStep": 0},
+        })
+        for command, payload in ((Command.RIGHT, right), (Command.ACCEPT, tap)):
+            command_class, data = await self.game.preprocess_command(command)
+            self.assertEqual({"__class": command_class, **(data or {})}, payload)
+
+        await self.message("JD_PhoneUiSetupData", setupData={
+            "__class": "JD_PhoneUiData", "ftueSetup": {"currentStep": 3},
+            "shortcuts": [descriptor(finish)],
+        })
+        allowed = {command for command in Command if self.game.is_command_allowed(command)}
+        self.assertEqual(press(self.game.controller, "a", allowed), Command.FTUE_FINISH)
+        command_class, data = await self.game.preprocess_command(Command.FTUE_FINISH)
+        await self.game.send_message(command_class, data)
+        self.assertEqual(json.loads(self.game.ws.send.await_args.args[0]), {"root": finish})
+
     async def test_all_four_buttons_send_the_complete_supplied_command_repeatedly(self):
         self.game.ws = SimpleNamespace(state=State.OPEN, send=AsyncMock())
         for button, command in (("y", Command.UPLOAD), ("b", Command.BACK), ("a", Command.ACCEPT), ("plus", Command.PAUSE)):

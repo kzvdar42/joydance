@@ -154,6 +154,16 @@ class JustDanceGameV2(LegacyJDGame):
                 action = button
             state.button_commands[cmd] = self._parse_command(action.get("command")) if isinstance(action, dict) else None
 
+        tutorial = setup.get("ftueSetup")
+        if isinstance(tutorial, dict) and logger.isEnabledFor(logging.DEBUG):
+            logger.debug(
+                "%s: V2 phone tutorial step=%s layer=%s has_input_setup=%s "
+                "input_enabled=%s carousel_enabled=%s shortcuts_enabled=%s shortcuts=%s",
+                self.controller.serial, tutorial.get("currentStep"), self._active_ui_layer.name,
+                isinstance(message.get("inputSetup"), dict), state.enabled, state.carousel_enabled,
+                self.is_shortcuts_allowed, sorted(cmd.name for cmd in state.shortcuts),
+            )
+
     def _parse_input_collection(self, message):
         # Discard queued presses so they cannot trigger newly assigned commands.
         self.controller.get_latest_command(commands_to_check=set())
