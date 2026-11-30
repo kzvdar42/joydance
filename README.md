@@ -41,7 +41,7 @@ It pretends to be the [Just Dance Controller app](https://play.google.com/store/
 
 ## Requirements
 - PC/Mac/Linux with bluetooth support. Doesn't work with Chrome OS/Crostini ([#15](../../issues/15)).
-- [Python 3.14+](https://www.python.org) and [pip](https://pip.pypa.io/en/stable/installation/) installed.
+- [uv](https://docs.astral.sh/uv/getting-started/installation/) for running from source. It can install Python 3.14 automatically.
 - 1 to 6 Joy-Cons.
 - It's **RECOMMENDED** to:
   - Use a Bluetooth dongle, because built-in Bluetooth sucks (or you will get disconnected constantly while playing). Make sure you buy a dongle with game controllers support, not just for audio devices. Not all dongles support Mac/Linux, so remember to check compatibility before buying.
@@ -54,22 +54,24 @@ It pretends to be the [Just Dance Controller app](https://play.google.com/store/
 
 ## Installation
 
-1. Download [the latest version](https://github.com/kzvdar42/joydance/releases/latest/) and extract it into a folder.
-2. Open that folder in Terminal/Command Prompt, then run this command:
-```
-pip3 install -r requirements.txt
-```
+1. Clone this repository or download and extract its source archive.
+2. Open that folder in Terminal or Command Prompt and install the locked dependencies:
+   ```sh
+   uv sync --locked
+   ```
   
 #### Extra steps for Linux users
 <details>
   <summary>Click to expand!</summary>
 
-  1. Linux users may need to use [`hid`](https://github.com/apmorton/pyhidapi) instead of [`hidapi`](https://github.com/trezor/cython-hidapi) (not sure why `hidapi` couldn't find Joy-Cons on Linux).
-  ```
-  pip3 uninstall hidapi
-  sudo apt install libhidapi-dev
-  pip3 install hid
-  ```
+  1. If the default HID backend cannot find your Joy-Cons, try the [`hid`](https://github.com/apmorton/pyhidapi) backend. On Debian and Ubuntu, install its system library first:
+     ```sh
+     sudo apt install libhidapi-hidraw0
+     ```
+     Then use this command in place of the standard launch command:
+     ```sh
+     uv run --locked --isolated --no-group hidapi --group linux-hid dance.py
+     ```
 
   2. Create a new udev rule file at `/etc/udev/rules.d/50-nintendo-switch.rules` ([Source](https://www.reddit.com/r/Stadia/comments/egcvpq/using_nintendo_switch_pro_controller_on_linux/fc5s7qm/))
   ```
@@ -102,13 +104,9 @@ pip3 install -r requirements.txt
 
 2. Connect your PC/Mac/Linux to the same Wi-Fi or LAN network as your game console.
 
-3. Run this command:
-    ```
-    python3 dance.py
-    ```
-    or
-    ```
-    python dance.py
+3. Start JoyDance:
+    ```sh
+    uv run --locked dance.py
     ```
 
 4. Open http://localhost:32623 (not https://...) in a web browser (32623 = DANCE). You can also open JoyDance on another device (connected to the same network) with this link: `http://[JOYDANCE_DEVICE_IP]:32623` (for example: `http://192.168.1.100:32623`).
@@ -143,11 +141,21 @@ pip3 install -r requirements.txt
     - **JDMO 2021**: select **JDMO 2021: Pairing code** under Mods, enter the code shown by the game, and use the IP address of the computer running JoyDance as Host Private IP. JoyDance first looks for a local game with the matching code using UDP ports 6000/7000 and verifies its plaintext V2 WebSocket endpoint on port 8080 before selecting it, so a phone relay is not mistaken for the game. If no matching local game is found within five seconds, it uses JDMO's online pairing service and follows the address returned by it.
 
     - For **Just Dance Now**, enter the **Dance Room** number shown in your browser. Pick a saved guest or **New guest** before connecting.
-      - For Ubisoft sign-in on Windows, run JoyDance from source with Microsoft Edge WebView2 and install `pywebview` with `python -m pip install pywebview==6.2.1`. Disconnect your JDNow controllers, click **Sign in with Ubisoft** in the local JoyDance UI, then choose the imported profile from the guest picker.
+      - For Ubisoft sign-in on Windows, install Microsoft Edge WebView2 and start JoyDance with `uv run --locked --extra jdnow-sign-in dance.py`. Disconnect your JDNow controllers, click **Sign in with Ubisoft** in the local JoyDance UI, then choose the imported profile from the guest picker.
 
 7. Press the "Connect" button next to Joy-Con to start the pairing process.
 
 8. 💃🕺
+
+## Development
+
+Run the Python tests with `uv run --locked python -m unittest discover -s tests`.
+
+Build the standalone executable in `dist/` with:
+
+```sh
+uv run --locked --isolated --group build python -m PyInstaller --onefile --add-data "static:static" --icon="assets/favicon.ico" --name JoyDance dance.py
+```
 
 ## Future Work
 Plans for future work:
