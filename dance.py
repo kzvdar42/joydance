@@ -343,7 +343,8 @@ Running version {JOYDANCE_VERSION}"""
     if saved_config_path and loaded_config_path != saved_config_path:
         print("Created new config at:", saved_config_path)
 
-    # Check for update
+
+async def check_for_updates():
     async def get_latest_tag_from_api_and_compare(api_endpoint: str) -> bool:
         try:
             async with session.get(api_endpoint) as resp:
@@ -379,6 +380,16 @@ Running version {JOYDANCE_VERSION}"""
             print(
                 "Error: Unable to fetch the latest release information. Please check the repository URL or your internet connection."
             )
+
+
+async def update_check_context(_app: web.Application):
+    task = asyncio.create_task(check_for_updates())
+    task.add_done_callback(handle_task_exception)
+    try:
+        yield
+    finally:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
 
 
 async def on_cleanup(app: web.Application):
@@ -664,6 +675,7 @@ if __name__ == "__main__":
         app.on_startup.append(on_startup)
         app.on_cleanup.append(on_cleanup)
         app.cleanup_ctx.append(controller_connection_monitor)
+        app.cleanup_ctx.append(update_check_context)
         app.add_routes(
             [
                 web.get("/", html_handler),

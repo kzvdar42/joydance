@@ -8,7 +8,8 @@ import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 import warnings
 
-from aiohttp.web import NotAppKeyWarning
+from aiohttp import web
+from aiohttp.test_utils import TestClient, TestServer
 
 import dance
 from joydance import app_keys
@@ -24,7 +25,7 @@ class StartupTests(unittest.IsolatedAsyncioTestCase):
             patch("aiohttp.web.run_app") as run_app,
             warnings.catch_warnings(),
         ):
-            warnings.simplefilter("error", NotAppKeyWarning)
+            warnings.simplefilter("error", web.NotAppKeyWarning)
             warnings.simplefilter("error", DeprecationWarning)
             runpy.run_path(dance.__file__, run_name="__main__")
 
@@ -32,6 +33,8 @@ class StartupTests(unittest.IsolatedAsyncioTestCase):
         loop = run_app.call_args.kwargs["loop"]
         self.addCleanup(loop.close)
         self.assertEqual(loop.get_exception_handler().__name__, "asyncio_exception_handler")
+        app = run_app.call_args.args[0]
+        self.assertIn("update_check_context", [context.__name__ for context in app.cleanup_ctx])
 
     async def test_update_notice_only_reports_newer_versions(self):
         for local, remote, expected in (
@@ -55,12 +58,12 @@ class StartupTests(unittest.IsolatedAsyncioTestCase):
                 with (patch.object(dance, "JOYDANCE_VERSION", local),
                       patch.object(dance.aiohttp, "ClientSession", return_value=session),
                       patch("builtins.print") as printed):
-                    await dance.on_startup({app_keys.LOADED_CONFIG_PATH: None, app_keys.SAVED_CONFIG_PATH: None})
+                    await dance.check_for_updates()
                 notice = f"Version {remote.removeprefix('v')} is available"
                 self.assertEqual(any(notice in str(call) for call in printed.call_args_list), expected)
                 session.get.assert_called_once()
 
-    async def test_update_failures_have_a_short_timeout_and_do_not_stop_startup(self):
+    async def test_update_requests_use_a_short_timeout_and_fall_back_to_tags(self):
         for error in (TimeoutError(), dance.aiohttp.ClientConnectionError("offline"), RuntimeError("response unavailable")):
             with self.subTest(error=type(error).__name__):
                 request = MagicMock()
@@ -70,35 +73,57 @@ class StartupTests(unittest.IsolatedAsyncioTestCase):
                 session.get.return_value = request
                 with patch.object(dance.aiohttp, "ClientSession", return_value=session) as factory, \
                         patch("builtins.print"):
-                    await dance.on_startup({app_keys.LOADED_CONFIG_PATH: None, app_keys.SAVED_CONFIG_PATH: None})
+                    await dance.check_for_updates()
                 self.assertEqual(factory.call_args.kwargs["timeout"].total, 3)
                 self.assertEqual(session.get.call_count, 2)
                 for request_call in session.get.call_args_list:
                     self.assertNotIn("ssl", request_call.kwargs)
 
-    async def test_cancelling_startup_does_not_retry_the_update_check(self):
+    async def test_web_server_starts_while_update_check_waits_and_cancels_it_on_shutdown(self):
+        started = asyncio.Event()
+        cancelled = asyncio.Event()
+
+        async def wait_for_release():
+            started.set()
+            try:
+                await asyncio.Event().wait()
+            except asyncio.CancelledError:
+                cancelled.set()
+                raise
+
+        async def ready(_request):
+            return web.Response(text="ready")
+
         request = MagicMock()
-        request.__aenter__ = AsyncMock(side_effect=asyncio.CancelledError)
+        request.__aenter__ = AsyncMock(side_effect=wait_for_release)
         session = MagicMock()
         session.__aenter__.return_value = session
         session.get.return_value = request
+        app = web.Application()
+        app[app_keys.LOADED_CONFIG_PATH] = app[app_keys.SAVED_CONFIG_PATH] = None
+        app.on_startup.append(dance.on_startup)
+        app.cleanup_ctx.append(dance.update_check_context)
+        app.router.add_get("/", ready)
+        client = TestClient(TestServer(app))
         with patch.object(dance.aiohttp, "ClientSession", return_value=session), patch("builtins.print"):
-            with self.assertRaises(asyncio.CancelledError):
-                await dance.on_startup({app_keys.LOADED_CONFIG_PATH: None, app_keys.SAVED_CONFIG_PATH: None})
+            try:
+                async with asyncio.timeout(2):
+                    await client.start_server()
+                    await started.wait()
+                    async with client.get("/") as response:
+                        self.assertEqual(await response.text(), "ready")
+                self.assertFalse(cancelled.is_set())
+            finally:
+                await asyncio.wait_for(client.close(), 2)
+        self.assertTrue(cancelled.is_set())
         session.get.assert_called_once()
+        session.__aexit__.assert_awaited_once()
 
     async def test_banner_works_with_redirected_windows_output(self):
         output = io.BytesIO()
         stream = io.TextIOWrapper(output, encoding="cp1251")
         self.addCleanup(stream.close)
-        response = MagicMock(status=200)
-        response.json = AsyncMock(return_value={"tag_name": "v" + JOYDANCE_VERSION})
-        request = MagicMock()
-        request.__aenter__.return_value = response
-        session = MagicMock()
-        session.__aenter__.return_value = session
-        session.get.return_value = request
-        with patch.object(dance.sys, "stdout", stream), patch.object(dance.aiohttp, "ClientSession", return_value=session):
+        with patch.object(dance.sys, "stdout", stream):
             await dance.on_startup({app_keys.LOADED_CONFIG_PATH: None, app_keys.SAVED_CONFIG_PATH: None})
         stream.flush()
         text = output.getvalue().decode("utf-8")
