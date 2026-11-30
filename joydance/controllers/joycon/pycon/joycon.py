@@ -11,6 +11,7 @@ import hid
 from .constants import (JOYCON_L_PRODUCT_ID, JOYCON_PRODUCT_IDS,
                         JOYCON_R_PRODUCT_ID, JOYCON_PRO_PRODUCT_ID, JOYCON_VENDOR_ID)
 from joydance.controllers.hid_executor import HID_EXECUTOR
+from joydance.logging_utils import private_log_value, register_controller_serial
 from joydance.utils.errors import ControllerConnectionError
 
 
@@ -48,6 +49,7 @@ class JoyCon:
         self.vendor_id = vendor_id
         self.product_id = product_id
         self.serial = serial
+        register_controller_serial(serial)
         # Keep the flag for caller compatibility. JoyDance always requests full 0x30 reports.
         self.simple_mode = simple_mode
 
@@ -751,7 +753,7 @@ class JoyCon:
                     if logger.isEnabledFor(logging.DEBUG):
                         logger.debug(
                             "%s: ignoring stale subcommand response for %s: %s",
-                            self.serial, subcommand.hex(), response.hex(),
+                            self.serial, subcommand.hex(), private_log_value(response.hex()),
                         )
                 else:
                     return response[0] & 0x80, response  # (ack, data)

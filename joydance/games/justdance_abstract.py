@@ -19,6 +19,7 @@ from joydance.constants import (
     JD_HANDSHAKE_TIMEOUT,
     JD_MAX_PROTOCOL_VERSION,
 )
+from joydance.logging_utils import private_log_value
 from joydance.utils import GameConnectionError
 
 logger = logging.getLogger("joydance")
@@ -160,20 +161,25 @@ class JustDanceGameAbstract(AbstractGameWrapper, ABC):
                 state = PairingState(current_state)
             should_reconnect = self.should_reconnect
         details = str(error) or ("Pairing service request timed out." if state is PairingState.ERROR_CONNECTION else "Game connection timed out.")
+        safe_details = f"{type(error).__name__} ({state.name})"
         if isinstance(error, InvalidStatus):
             status = error.response.status_code
-            details = f"The game rejected the WebSocket connection (HTTP {status})."
+            details = safe_details = f"The game rejected the WebSocket connection (HTTP {status})."
             should_reconnect = should_reconnect and (status >= 500 or status in {408, 429})
         elif isinstance(error, NegotiationError):
-            details = "Game protocol negotiation failed. Check the selected pairing method."
+            details = safe_details = "Game protocol negotiation failed. Check the selected pairing method."
             should_reconnect = False
         elif isinstance(error, ConnectionClosed):
+            close = error.rcvd or error.sent
+            if close is not None:
+                safe_details += f", WebSocket close code {close.code}"
             if error.rcvd is not None and error.rcvd.code == 4004:
                 details = f"The game rejected this controller (code 4004): {error.rcvd.reason or 'no reason supplied'}."
                 should_reconnect = False
             elif error.sent is not None and error.sent.reason == "keepalive ping timeout":
                 details = "Game connection lost: no response to keepalive checks."
-        logger.warning("%s: %s", self.controller.serial, details)
+                safe_details += f". {details}"
+        logger.warning("%s: %s", self.controller.serial, private_log_value(details, safe_details))
         await self.disconnect(should_reconnect=should_reconnect, error_state={"state": state.value, "error_details": details})
 
     async def send_message(self, __class, data={}):
@@ -578,14 +584,14 @@ class JustDanceGameAbstract(AbstractGameWrapper, ABC):
             logger.debug(
                 "%s-%s: <<< %s",
                 self.controller.serial,
-                self.profile_data.get("player_id", "N/A"),
-                message,
+                private_log_value(self.profile_data.get("player_id", "N/A"), "[player]"),
+                private_log_value(message, __class),
             )
         elif logger.isEnabledFor(logging.DEBUG):
             logger.debug(
                 "%s-%s: <<< JD_PhoneUiSetupData (keys: %s)",
                 self.controller.serial,
-                self.profile_data.get("player_id", "N/A"),
+                private_log_value(self.profile_data.get("player_id", "N/A"), "[player]"),
                 list(message.keys()),
             )
 

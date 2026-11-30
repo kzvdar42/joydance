@@ -38,6 +38,7 @@ from joydance.games.jdnow.workers import JDNowScoringWorkers
 from joydance.games.jdnow.assets import JDNowAssets
 from joydance.games.jdnow.signin import run_sign_in_window
 from joydance.games.discovery import discover_consoles
+from joydance.logging_utils import configure_logging, private_log_value
 from joydance.utils.network import normalize_console_url
 
 logging.getLogger("asyncio").setLevel(logging.WARNING)
@@ -224,7 +225,7 @@ async def disconnect_controller(app: web.Application, ws, data):
         serial = data["controller_serial"]
         async with app[app_keys.CONNECTION_LOCKS][serial]:
             if serial not in app[app_keys.GAME_CONNECTIONS]:
-                logger.warning("Attempted to disconnect unknown controller: %s", serial)
+                logger.warning("Attempted to disconnect unknown controller: %s", private_log_value(serial))
                 return
             joydance = app[app_keys.GAME_CONNECTIONS][serial]
             await joydance.disconnect(should_reconnect=False)
@@ -337,11 +338,11 @@ Running version {JOYDANCE_VERSION}"""
     saved_config_path = app[app_keys.SAVED_CONFIG_PATH]
     if loaded_config_path:
         if loaded_config_path == saved_config_path:
-            print("Loading & saving config to:", loaded_config_path)
+            print("Loading & saving config to:", private_log_value(loaded_config_path, "[path]"))
         else:
-            print("Loaded config from:", loaded_config_path)
+            print("Loaded config from:", private_log_value(loaded_config_path, "[path]"))
     if saved_config_path and loaded_config_path != saved_config_path:
-        print("Created new config at:", saved_config_path)
+        print("Created new config at:", private_log_value(saved_config_path, "[path]"))
 
 
 async def check_for_updates():
@@ -483,7 +484,7 @@ async def toggle_rumble(app: web.Application, ws, data):
         logger.debug("toggle_rumble: serial=%s, enabled=%s", serial, enabled)
 
         if not isinstance(serial, str) or serial not in app[app_keys.CONTROLLERS]:
-            logger.warning("Attempted to toggle rumble for unknown controller: %s", serial)
+            logger.warning("Attempted to toggle rumble for unknown controller: %s", private_log_value(serial))
             return
 
         target = app[app_keys.GAME_CONNECTIONS].get(serial, app[app_keys.CONTROLLERS][serial])
@@ -544,7 +545,7 @@ async def websocket_handler(request: web.Request):
                     elif cmd in {WsCommand.SEARCH_INPUT, WsCommand.SELECT_SONG, WsCommand.RENAME_PLAYER}:
                         serial = data.get("controller_serial")
                         if not isinstance(serial, str) or serial not in request.app[app_keys.GAME_CONNECTIONS]:
-                            logger.warning("%s received for unknown controller: %s", cmd, serial)
+                            logger.warning("%s received for unknown controller: %s", cmd, private_log_value(serial))
                             continue
                         joydance = request.app[app_keys.GAME_CONNECTIONS][serial]
                         if isinstance(joydance, JustDanceGameNow):
@@ -614,6 +615,7 @@ def get_static_path(relative_path):
 def get_args():
     parser = argparse.ArgumentParser(prog="JoyDance")
     parser.add_argument("--debug", action="store_true", help="Enable debug logging")
+    parser.add_argument("--safe-debug", action="store_true", help="Enable debug logging with private details redacted")
     parser.add_argument("--logs_filepath", default=None, help="Path to save logs to")
     parser.add_argument("--jdnow-sign-in-window", action="store_true", help=argparse.SUPPRESS)
 
@@ -639,12 +641,7 @@ if __name__ == "__main__":
     if args.jdnow_sign_in_window:
         sys.exit(run_sign_in_window())
 
-    # Set up logging
-    logging_level = logging.DEBUG if args.debug else logging.INFO
-    logging_handlers = [logging.StreamHandler()]
-    if args.logs_filepath:
-        logging_handlers.append(logging.FileHandler(args.logs_filepath))
-    logging.basicConfig(handlers=logging_handlers, level=logging_level)
+    configure_logging(debug=args.debug, safe_debug=args.safe_debug, log_path=args.logs_filepath)
 
     logger.info("Starting JoyDance application...")
 
@@ -707,6 +704,8 @@ if __name__ == "__main__":
         logger.info("Application stopped by user (KeyboardInterrupt)")
     except Exception as e:
         logger.critical("Critical error in main: %s", e, exc_info=True)
+        if args.safe_debug:
+            raise SystemExit(1) from None
         raise
     finally:
         scoring_workers.close()

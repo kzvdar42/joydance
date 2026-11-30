@@ -12,6 +12,7 @@ from uuid import uuid4
 from urllib.parse import urlparse
 
 from .constants import PairingMethod
+from .logging_utils import private_log_value
 from .utils.network import is_private_ipv4, normalize_console_url
 
 
@@ -345,7 +346,8 @@ class ConfigHandler:
                 return True
             except OSError:
                 pass
-        print(f'Failed to write config file to "{config_path or self.cfg_paths}"')
+        log_path = private_log_value(config_path or self.cfg_paths, "[path]")
+        print(f'Failed to write config file to "{log_path}"')
         return False
 
 

@@ -18,6 +18,7 @@ from joydance.constants import (
     JD_PING_INTERVAL,
     JD_PING_TIMEOUT,
 )
+from joydance.logging_utils import private_log_value
 from ..discovery import GAME_PORT
 from ..justdance_abstract import JustDanceGameAbstract
 from ..websocket_connection import JustDanceConnection
@@ -236,7 +237,7 @@ class JustDanceGameV2(JustDanceGameAbstract):
             subprotocol = WS_SUBPROTOCOLS[WsSubprotocolVersion.V2]
             logger.debug(
                 "%s: V2 connecting to %s with subprotocol %s, server_hostname: %s",
-                self.controller.serial, self.pairing_url, subprotocol, server_hostname,
+                self.controller.serial, self.pairing_url, subprotocol, private_log_value(server_hostname),
             )
             async with connect(
                 self.pairing_url,

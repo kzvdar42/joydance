@@ -147,6 +147,18 @@ It pretends to be the [Just Dance Controller app](https://play.google.com/store/
 
 8. 💃🕺
 
+### Debug logs for bug reports
+
+Use `--safe-debug` when collecting logs to share.
+
+```sh
+uv run --locked dance.py --safe-debug --logs_filepath joydance-share.log
+```
+
+For the Windows executable, run `.\JoyDance.exe --safe-debug --logs_filepath joydance-share.log`.
+
+Safe debug mode masks private details in terminal and file logs and uses labels such as `[controller-1]` to distinguish controllers during a run. It requires a new log filename so the file contains only logs from that run. Review the relevant excerpt before posting it. Use `--debug` for detailed local troubleshooting.
+
 ## Development
 
 Run the Python tests with `uv run --locked python -m unittest discover -s tests`.

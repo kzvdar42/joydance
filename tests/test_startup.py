@@ -13,6 +13,7 @@ from aiohttp.test_utils import TestClient, TestServer
 
 import dance
 from joydance import app_keys
+from joydance import logging_utils
 from joydance.constants import JOYDANCE_VERSION
 
 
@@ -129,3 +130,11 @@ class StartupTests(unittest.IsolatedAsyncioTestCase):
         text = output.getvalue().decode("utf-8")
         self.assertIn("░", text)
         self.assertIn("Running version " + JOYDANCE_VERSION, text)
+
+    async def test_safe_debug_hides_config_path_on_startup(self):
+        app = web.Application()
+        app[app_keys.LOADED_CONFIG_PATH] = app[app_keys.SAVED_CONFIG_PATH] = r"C:\Users\Private User\config.cfg"
+        with patch.object(logging_utils, "_safe_formatter", object()), patch("builtins.print") as printed:
+            await dance.on_startup(app)
+        printed.assert_any_call("Loading & saving config to:", "[path]")
+        self.assertNotIn("Private User", str(printed.call_args_list))

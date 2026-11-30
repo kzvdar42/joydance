@@ -8,3 +8,4 @@ dist/
 *.ipynb
 research/
 just-dance-logs/
+joydance-share*.log

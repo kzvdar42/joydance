@@ -11,6 +11,7 @@ from websockets.exceptions import ConnectionClosed, InvalidStatus, NegotiationEr
 from websockets.frames import Close, Frame, Opcode
 from websockets.protocol import State
 
+from joydance import logging_utils
 from joydance.constants import JD_PING_INTERVAL, JD_PING_TIMEOUT, JD_SERVICE_TIMEOUT, JDMO_PAIRING_URL, PairingMethod, PairingState
 from joydance.games.v1.game import JustDanceGameV1
 from joydance.games.v2.game import JustDanceGameV2
@@ -499,6 +500,19 @@ class GameConnectionTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(game._state["state"], PairingState.ERROR_CONSOLE_CONNECTION.value)
                 self.assertIn(reason, game._state["error_details"])
                 self.assertEqual(game._state["connection_requested"], retry)
+
+    async def test_safe_debug_keeps_close_codes_and_omits_server_reasons(self):
+        game = self.make_game(JustDanceGameV1)
+        with (patch.object(logging_utils, "_safe_formatter", object()),
+              patch("joydance.games.justdance_abstract.logger") as logger):
+            await game._handle_connection_error(ConnectionClosed(Close(4004, "private rejection reason"), None))
+            await game._handle_connection_error(ConnectionClosed(None, Close(1011, "keepalive ping timeout")))
+
+        rejection, timeout = (call.args[-1] for call in logger.warning.call_args_list)
+        self.assertIn("WebSocket close code 4004", rejection)
+        self.assertNotIn("private rejection reason", rejection)
+        self.assertIn("WebSocket close code 1011", timeout)
+        self.assertIn("no response to keepalive checks", timeout)
 
     async def test_websocket_handshake_errors_distinguish_rejections_and_service_failures(self):
         for error, retry, detail in (
