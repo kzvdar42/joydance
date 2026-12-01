@@ -194,7 +194,9 @@ class JustDanceGameAbstract(AbstractGameWrapper, ABC):
             should_reconnect=should_reconnect, error_state={"state": state.value, "error_details": details}
         )
 
-    async def send_message(self, __class, data={}):
+    async def send_message(self, __class, data=None):
+        if data is None:
+            data = {}
         if __class != "JD_PhoneScoringData":
             logger.debug(
                 "%s: >>> %s %s",

@@ -13,7 +13,8 @@ from multiprocessing import freeze_support
 from urllib.parse import urlparse
 
 if __name__ == "__main__":
-    if sys.version_info < (3, 14):
+    # Give direct launches a clear error before importing dependencies.
+    if sys.version_info < (3, 14):  # noqa: UP036
         sys.exit("JoyDance requires Python 3.14 or newer.")
     # Frozen scoring workers must branch off before importing the web server.
     freeze_support()
@@ -426,7 +427,7 @@ async def html_handler(request: web.Request):
         "PAIRING_RULES": PAIRING_RULES,
         "VERSION": f"v{JOYDANCE_VERSION}",
     }
-    with open(get_static_path("static/index.html"), "r", encoding="utf-8") as f:
+    with open(get_static_path("static/index.html"), encoding="utf-8") as f:
         html = re.sub(
             r"\[\[(CONFIG|CONNECTIONS|PAIRING_RULES|VERSION)\]\]",
             lambda match: json.dumps(values[match[1]]).replace("<", "\\u003c"),

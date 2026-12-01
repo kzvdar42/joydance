@@ -70,11 +70,13 @@ async def get_device_ids():
 
 
 async def update_controllers_list(
-    controllers: dict[str, JoyConWrapper] = {},
+    controllers: dict[str, JoyConWrapper] | None = None,
     *,
     get_controller_settings: Callable[[str], dict[str, bool]] | None = None,
 ) -> dict[str, JoyConWrapper]:
     """Update the controllers list with the new devices."""
+    if controllers is None:
+        controllers = {}
     devices = await get_device_ids()
     logger.debug("update_controllers_list devices: %s", devices)
 

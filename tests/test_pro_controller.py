@@ -165,6 +165,13 @@ class ProControllerTests(unittest.TestCase):
 
 
 class ProControllerStateTests(unittest.IsolatedAsyncioTestCase):
+    async def test_discovery_uses_a_fresh_mapping_when_omitted(self):
+        with patch("joydance.controllers.base.get_device_ids", new=AsyncMock(return_value=[])):
+            first = await update_controllers_list()
+            second = await update_controllers_list()
+
+        self.assertIsNot(first, second)
+
     async def test_discovery_applies_saved_motion_settings_before_connecting(self):
         settings = {"idle_imu_shutdown": False, "gyro_shutdown": True}
 

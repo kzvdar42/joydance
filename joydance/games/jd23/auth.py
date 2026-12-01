@@ -9,7 +9,7 @@ import secrets
 import struct
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from urllib.parse import urlsplit
 
 import aiohttp
@@ -33,7 +33,7 @@ EFDS_BUILD_KEY = bytes.fromhex("c5adcbdd4b06573d68d7a15c2333231143530a7b7cf4cf76
 
 
 def mobile_token(user_id, unix_seconds, jitter):
-    stamp = datetime.fromtimestamp(unix_seconds, timezone.utc).strftime("%Y-%m-%dT%H:%MZ").encode()
+    stamp = datetime.fromtimestamp(unix_seconds, UTC).strftime("%Y-%m-%dT%H:%MZ").encode()
     key = bytes(value ^ stamp[index % len(stamp)] for index, value in enumerate(SDK_SIGNING_KEY))
     signature = hmac.digest(key, uuid.UUID(user_id).bytes_le, "sha256")
     alphabet = "abcdefghkmyzABCEFGHJ0123456789KLMNPRSTUVnpqrstuvwxWXYZ"

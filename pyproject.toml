@@ -26,4 +26,4 @@ conflicts = [[{ group = "hidapi" }, { group = "linux-hid" }]]
 line-length = 120
 
 [tool.ruff.lint]
-select = ["E4", "E7", "E9", "F", "I"]
+select = ["B006", "E4", "E7", "E9", "F", "G001", "G002", "G003", "G004", "I", "RUF100", "UP"]

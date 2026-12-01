@@ -44,11 +44,12 @@ class JoyConWrapper(AbstractControllerWrapper):
             if not self.is_pro():
                 self.name = f"JoyCon {('L' if self.is_left() else 'R')}"
             self._state["name"] = self.name
-            self._state["color"] = "#%02x%02x%02x" % self.color_body
-            self._state["color_buttons"] = "#%02x%02x%02x" % self.joycon.color_btn
+            body = self.color_body
+            self._state["color"] = f"#{bytes(body).hex()}"
+            self._state["color_buttons"] = f"#{bytes(self.joycon.color_btn).hex()}"
             if self.is_pro():
-                self._state["color_grip_left"] = "#%02x%02x%02x" % (self.joycon.color_grip_left or self.color_body)
-                self._state["color_grip_right"] = "#%02x%02x%02x" % (self.joycon.color_grip_right or self.color_body)
+                self._state["color_grip_left"] = f"#{bytes(self.joycon.color_grip_left or body).hex()}"
+                self._state["color_grip_right"] = f"#{bytes(self.joycon.color_grip_right or body).hex()}"
         return self._state.copy()
 
     @property

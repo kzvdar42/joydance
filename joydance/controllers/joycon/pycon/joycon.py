@@ -1,5 +1,4 @@
 import asyncio
-import functools
 import logging
 import math
 import threading
@@ -200,15 +199,15 @@ class JoyCon:
     async def _run_in_thread(self, func, *args):
         """Run a blocking call in a thread and finish safely on cancellation."""
         loop = asyncio.get_running_loop()
-        task = asyncio.ensure_future(loop.run_in_executor(HID_EXECUTOR, functools.partial(func, *args)))
+        future = loop.run_in_executor(HID_EXECUTOR, func, *args)
         try:
-            return await asyncio.shield(task)
+            return await asyncio.shield(future)
         except asyncio.CancelledError:
             with self._connection_lifecycle_lock:
                 if self._active_connection_cancel is not None:
                     self._active_connection_cancel.set()
             try:
-                await asyncio.shield(task)
+                await asyncio.shield(future)
             except Exception:
                 logger.debug(
                     "%s: blocking reconnect step failed after cancellation",
