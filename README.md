@@ -163,7 +163,7 @@ Safe debug mode masks private details in terminal and file logs and uses labels 
 
 Run the Python tests with `uv run --locked python -m unittest discover -s tests`.
 
-Format and lint the Python files you changed.
+Format and lint the Python files you changed. GitHub Actions checks the whole project on pull requests.
 
 ```sh
 uv run --locked --only-group style ruff format path/to/file.py
