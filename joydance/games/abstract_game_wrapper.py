@@ -1,8 +1,8 @@
-from abc import ABC
 import asyncio
+import logging
 import random
 import socket
-import logging
+from abc import ABC
 
 from joydance.constants import PairingState
 from joydance.utils import GameConnectionError

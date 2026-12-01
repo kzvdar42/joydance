@@ -11,7 +11,6 @@ from joydance.games.jdnow.assets import JDNowAssets
 from joydance.games.jdnow.workers import JDNowScoringWorkers
 from joydance.games.justdance_abstract import JustDanceGameAbstract
 
-
 GAME_CONNECTIONS = web.AppKey[dict[str, JustDanceGameAbstract]]("game_connections")
 WEBSOCKETS = web.AppKey[set[web.WebSocketResponse]]("websockets")
 CONNECTION_LOCKS = web.AppKey[dict[str, Lock]]("connection_locks")

@@ -1,7 +1,7 @@
-from types import SimpleNamespace
-import unittest
-from unittest.mock import AsyncMock, Mock, patch
 import asyncio
+import unittest
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock, patch
 
 from joydance.constants import FRAME_DURATION
 from joydance.games.v1.game import JustDanceGameV1

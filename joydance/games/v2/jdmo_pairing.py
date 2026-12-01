@@ -8,10 +8,10 @@ import aiohttp
 from websockets.asyncio.client import connect
 from websockets.exceptions import WebSocketException
 
-from joydance.constants import JDMO_PAIRING_URL, JD_SERVICE_TIMEOUT, PairingState, WS_SUBPROTOCOLS, WsSubprotocolVersion
+from joydance.constants import JD_SERVICE_TIMEOUT, JDMO_PAIRING_URL, WS_SUBPROTOCOLS, PairingState, WsSubprotocolVersion
 from joydance.utils import GameConnectionError
-from ..discovery import GAME_PORT, discovery_replies
 
+from ..discovery import GAME_PORT, discovery_replies
 
 logger = logging.getLogger("joydance")
 

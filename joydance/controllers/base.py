@@ -1,10 +1,10 @@
 import asyncio
-from collections.abc import Callable
 import logging
+from collections.abc import Callable
+
 import hid
 
-from joydance.controllers import JoyConWrapper
-
+from .joycon import JoyConWrapper
 
 logger = logging.getLogger(__name__)
 

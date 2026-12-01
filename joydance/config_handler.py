@@ -1,20 +1,19 @@
-from configparser import ConfigParser
-import re
-import os
-import socket
-import sys
 import ipaddress
 import json
+import os
+import re
+import socket
+import sys
 import tempfile
+from configparser import ConfigParser
 from hashlib import sha256
 from pathlib import Path
-from uuid import uuid4
 from urllib.parse import urlparse
+from uuid import uuid4
 
 from .constants import PairingMethod
 from .logging_utils import private_log_value
 from .utils.network import is_private_ipv4, normalize_console_url
-
 
 PAIRING_RULES = json.loads(
     (Path(__file__).resolve().parents[1] / "static" / "pairing_rules.json").read_text(encoding="utf-8")

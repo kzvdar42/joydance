@@ -1,14 +1,14 @@
+import argparse
 import asyncio
-from collections import defaultdict
-from contextlib import nullcontext
-from functools import partial
 import json
 import logging
+import mimetypes
 import os
 import re
 import sys
-import mimetypes
-import argparse
+from collections import defaultdict
+from contextlib import nullcontext
+from functools import partial
 from multiprocessing import freeze_support
 from urllib.parse import urlparse
 
@@ -24,20 +24,20 @@ from aiohttp import WSMsgType, web
 from joydance import app_keys
 from joydance.config_handler import PAIRING_RULES, ConfigHandler, get_config_paths, normalize_pairing_code
 from joydance.constants import (
-    WsCommand,
-    PairingState,
-    PairingMethod,
-    JOYDANCE_VERSION,
     BASE_CONTROLLER_STATE_INFO,
+    JOYDANCE_VERSION,
+    PairingMethod,
+    PairingState,
+    WsCommand,
 )
 from joydance.controllers import update_controllers_list
+from joydance.games.discovery import discover_consoles
 from joydance.games.factory import create_game
 from joydance.games.jdnow import web as jdnow_web
-from joydance.games.jdnow.game import EMPTY_SONG_SEARCH, JustDanceGameNow
-from joydance.games.jdnow.workers import JDNowScoringWorkers
 from joydance.games.jdnow.assets import JDNowAssets
+from joydance.games.jdnow.game import EMPTY_SONG_SEARCH, JustDanceGameNow
 from joydance.games.jdnow.signin import run_sign_in_window
-from joydance.games.discovery import discover_consoles
+from joydance.games.jdnow.workers import JDNowScoringWorkers
 from joydance.logging_utils import configure_logging, private_log_value
 from joydance.utils.network import normalize_console_url
 

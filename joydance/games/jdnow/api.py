@@ -11,7 +11,6 @@ import aiohttp
 from joydance.constants import JD_SERVICE_TIMEOUT, PairingState
 from joydance.utils import GameConnectionError
 
-
 APP_IDENTIFIER = "v54@3azv*FCqB6R6tnMM"
 IDENTIFIER = re.compile(r"[A-Za-z0-9_-]{16,128}")
 ASSET_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")

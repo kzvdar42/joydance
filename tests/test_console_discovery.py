@@ -1,7 +1,7 @@
 import asyncio
+import unittest
 from collections import defaultdict
 from types import SimpleNamespace
-import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
 from aiohttp import web

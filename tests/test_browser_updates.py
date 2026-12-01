@@ -1,10 +1,10 @@
 import asyncio
+import tempfile
+import unittest
 from collections import defaultdict
 from functools import partial
 from pathlib import Path
-import tempfile
 from types import SimpleNamespace
-import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
 from aiohttp import web
@@ -15,10 +15,10 @@ from joydance import app_keys
 from joydance.config_handler import ConfigHandler
 from joydance.constants import WsCommand
 from joydance.controllers.joycon.joycon_wrapper import JoyConWrapper
-from joydance.controllers.joycon.pycon.constants import JOYCON_VENDOR_ID, JOYCON_L_PRODUCT_ID
-from joydance.games.v2.game import JustDanceGameV2
+from joydance.controllers.joycon.pycon.constants import JOYCON_L_PRODUCT_ID, JOYCON_VENDOR_ID
 from joydance.games.jdnow import web as jdnow_web
 from joydance.games.jdnow.game import JustDanceGameNow
+from joydance.games.v2.game import JustDanceGameV2
 
 
 class BrowserUpdateTests(unittest.IsolatedAsyncioTestCase):

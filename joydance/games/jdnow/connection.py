@@ -7,8 +7,8 @@ import zlib
 from websockets.protocol import State
 
 from joydance.utils import GameConnectionError
-from .dictionary import DICTIONARY
 
+from .dictionary import DICTIONARY
 
 MAX_FRAME_SIZE = 0x1FFFF
 MAX_MESSAGE_SIZE = 512 * 1024

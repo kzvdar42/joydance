@@ -1,10 +1,9 @@
 """Pure Python implementation of the JDN phone motion scorer."""
 
+import math
+import struct
 from bisect import bisect_left, bisect_right
 from functools import lru_cache
-import struct
-import math
-
 
 SUPPORTED_MEASURES = {50, 51, 52, 56, 61}
 SCORING_WINDOW_MS = 75

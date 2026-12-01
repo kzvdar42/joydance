@@ -1,7 +1,6 @@
 """JD23+ controller authentication reconstructed from controller 27.0.0.61."""
 
 import base64
-from datetime import datetime, timezone
 import hashlib
 import hmac
 import json
@@ -9,8 +8,9 @@ import re
 import secrets
 import struct
 import time
-from urllib.parse import urlsplit
 import uuid
+from datetime import datetime, timezone
+from urllib.parse import urlsplit
 
 import aiohttp
 

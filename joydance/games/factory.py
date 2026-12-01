@@ -6,7 +6,6 @@ from .justdance_abstract import JustDanceGameAbstract
 from .v1.game import JustDanceGameV1
 from .v2.game import JustDanceGameV2
 
-
 _GAME_CLASSES = {
     PairingMethod.OLD: JustDanceGameV1,
     PairingMethod.DEFAULT: JustDanceGameV2,

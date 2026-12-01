@@ -4,7 +4,7 @@ from urllib.parse import urlparse
 
 import aiohttp
 
-from joydance.constants import JD_SERVICE_TIMEOUT, PairingMethod, PairingState, UBI_APP_ID
+from joydance.constants import JD_SERVICE_TIMEOUT, UBI_APP_ID, PairingMethod, PairingState
 from joydance.utils import GameConnectionError
 
 from . import jdmo_pairing

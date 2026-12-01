@@ -1,19 +1,18 @@
 import asyncio
 import io
-from pathlib import Path
 import runpy
 import sys
-from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import AsyncMock, MagicMock, patch
 import warnings
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
 import dance
-from joydance import app_keys
-from joydance import logging_utils
+from joydance import app_keys, logging_utils
 from joydance.constants import JOYDANCE_VERSION
 
 

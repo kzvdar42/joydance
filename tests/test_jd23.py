@@ -1,16 +1,16 @@
 import asyncio
 import base64
-from collections import defaultdict
-from datetime import datetime, timedelta, timezone
-import json
 import hashlib
+import json
 import struct
 import tempfile
+import unittest
+import uuid
+from collections import defaultdict
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
-import unittest
 from unittest.mock import AsyncMock, MagicMock, Mock, patch
-import uuid
 
 import aiohttp
 from aioquic.asyncio import QuicConnectionProtocol, connect, serve
@@ -27,11 +27,10 @@ from joydance import app_keys
 from joydance.config_handler import ConfigHandler, is_valid_pairing_code
 from joydance.constants import Command, PairingState
 from joydance.games.factory import create_game
-from joydance.games.jd23.connection import HarbourConnection, HarbourProtocol
 from joydance.games.jd23.auth import EFDS_BUILD_KEY, JD23Pairing, efds_ticket, mobile_token, server_info_url
+from joydance.games.jd23.connection import HarbourConnection, HarbourProtocol
 from joydance.games.jd23.game import JustDanceGame2023
 from joydance.utils import GameConnectionError
-
 
 IDS = [str(uuid.UUID(int=n)) for n in (1, 2, 3)]
 

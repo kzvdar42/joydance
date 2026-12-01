@@ -1,31 +1,32 @@
-import logging
 import json
+import logging
+import ssl
 import time
 from urllib.parse import urlparse
-import ssl
+
 from websockets.asyncio.client import connect
 
 from joydance.constants import (
-    Command,
-    PairingState,
-    PairingMethod,
-    UBI_APP_ID,
-    UBI_SKU_ID,
-    WS_SUBPROTOCOLS,
-    WsSubprotocolVersion,
-    V2_INPUT_MAPPING_KEYS,
-    V2_TAKEOVER_HOLD_DURATION,
     JD_PING_INTERVAL,
     JD_PING_TIMEOUT,
+    UBI_APP_ID,
+    UBI_SKU_ID,
+    V2_INPUT_MAPPING_KEYS,
+    V2_TAKEOVER_HOLD_DURATION,
+    WS_SUBPROTOCOLS,
+    Command,
+    PairingMethod,
+    PairingState,
+    WsSubprotocolVersion,
 )
 from joydance.logging_utils import private_log_value
+from joydance.utils.network import is_private_ipv4
+
 from ..discovery import GAME_PORT
 from ..justdance_abstract import JustDanceGameAbstract
 from ..websocket_connection import JustDanceConnection
 from . import pairing
 from .jdmo_pairing import discover_jdmo_game
-from joydance.utils.network import is_private_ipv4
-
 
 logger = logging.getLogger("joydance")
 

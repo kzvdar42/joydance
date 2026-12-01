@@ -9,7 +9,6 @@ from urllib.parse import urlparse
 from joydance.constants import WS_SUBPROTOCOLS, WsSubprotocolVersion
 from joydance.utils.network import is_local_ipv4, normalize_console_url
 
-
 CONSOLE_PORT = 6000
 PHONE_PORT = 7000
 GAME_PORT = 8080

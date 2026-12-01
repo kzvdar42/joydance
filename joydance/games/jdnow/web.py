@@ -7,9 +7,9 @@ from aiohttp import web
 from joydance import app_keys
 from joydance.constants import WsCommand
 from joydance.utils import GameConnectionError
+
 from .game import JustDanceGameNow
 from .signin import open_sign_in_window, recover_profile
-
 
 logger = logging.getLogger(__name__)
 

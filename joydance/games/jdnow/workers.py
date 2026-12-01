@@ -1,14 +1,13 @@
 """Process workers shared by the JDNow controllers in one JoyDance instance."""
 
 import asyncio
+import logging
+import os
 from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
-import logging
 from multiprocessing import get_context
-import os
 
 from .scoring import score_adaptive_move
-
 
 logger = logging.getLogger(__name__)
 

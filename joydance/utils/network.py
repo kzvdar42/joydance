@@ -1,5 +1,5 @@
-from ipaddress import IPv4Address, IPv4Network
 import re
+from ipaddress import IPv4Address, IPv4Network
 from urllib.parse import urlparse
 
 

@@ -1,22 +1,22 @@
 """Just Dance Now browser rooms with local Joy-Con motion scoring."""
 
 import asyncio
-from collections import deque
 import json
 import logging
 import math
 import re
 import time
+from collections import deque
 
 import aiohttp
 
-from joydance.constants import Command, FRAME_DURATION, JD_SERVICE_TIMEOUT, PairingState
+from joydance.constants import FRAME_DURATION, JD_SERVICE_TIMEOUT, Command, PairingState
 from joydance.utils import GameConnectionError
+
+from ..justdance_abstract import JustDanceGameAbstract
 from .api import ASSET_NAME, JDNowAPI, parse_json
 from .connection import JDNowConnection
 from .scoring import MOTION_EDGE_TOLERANCE_MS, SCORING_WINDOW_MS, float32, read_classifier, score_adaptive_move
-from ..justdance_abstract import JustDanceGameAbstract
-
 
 logger = logging.getLogger(__name__)
 RATINGS = ("bad", "ok", "good", "perfect", "yeah")

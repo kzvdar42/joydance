@@ -1,24 +1,24 @@
 import asyncio
 import functools
-from struct import Struct
-import time
-import threading
-import math
 import logging
+import math
+import threading
+import time
+from struct import Struct
 
 import hid
 
-from .constants import (
-    JOYCON_L_PRODUCT_ID,
-    JOYCON_PRODUCT_IDS,
-    JOYCON_R_PRODUCT_ID,
-    JOYCON_PRO_PRODUCT_ID,
-    JOYCON_VENDOR_ID,
-)
 from joydance.controllers.hid_executor import HID_EXECUTOR
 from joydance.logging_utils import private_log_value, register_controller_serial
 from joydance.utils.errors import ControllerConnectionError
 
+from .constants import (
+    JOYCON_L_PRODUCT_ID,
+    JOYCON_PRO_PRODUCT_ID,
+    JOYCON_PRODUCT_IDS,
+    JOYCON_R_PRODUCT_ID,
+    JOYCON_VENDOR_ID,
+)
 
 logger = logging.getLogger(__name__)
 _ACCEL_SAMPLE = Struct("<hhh")

@@ -1,13 +1,12 @@
 """Shareable diagnostics for the optional safe debug mode."""
 
-from copy import copy
 import logging
-from pathlib import PureWindowsPath
 import re
 import traceback
+from copy import copy
+from pathlib import PureWindowsPath
 
 from .constants import PairingMethod
-
 
 _URL = re.compile(r"\b(?:https?|wss?)://[^\s\"'<>]+", re.IGNORECASE)
 _ADDRESS = re.compile(

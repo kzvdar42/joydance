@@ -1,19 +1,22 @@
-from ..justdance_abstract import JustDanceGameAbstract
-from ..websocket_connection import JustDanceConnection
-from collections import defaultdict
 import json
 import logging
+from collections import defaultdict
+
 from websockets.asyncio.client import connect
+
 from joydance.constants import (
+    JD_PING_INTERVAL,
+    JD_PING_TIMEOUT,
     WS_SUBPROTOCOLS,
     Command,
     PairingState,
-    WsSubprotocolVersion,
     UiLayer,
-    JD_PING_INTERVAL,
-    JD_PING_TIMEOUT,
+    WsSubprotocolVersion,
 )
 from joydance.utils import GameConnectionError
+
+from ..justdance_abstract import JustDanceGameAbstract
+from ..websocket_connection import JustDanceConnection
 
 logger = logging.getLogger("joydance")
 

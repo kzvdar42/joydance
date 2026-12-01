@@ -1,6 +1,6 @@
 import tempfile
-from pathlib import Path
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from joydance.config_handler import ConfigHandler, get_host_ip, is_valid_pairing_method

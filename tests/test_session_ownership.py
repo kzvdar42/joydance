@@ -1,9 +1,11 @@
 import asyncio
-from collections import defaultdict
 import json
-from types import SimpleNamespace
 import unittest
+from collections import defaultdict
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
+
+from websockets.protocol import State
 
 import dance
 from joydance import app_keys
@@ -11,7 +13,6 @@ from joydance.config_handler import ConfigHandler
 from joydance.games.factory import create_game
 from joydance.games.v2.game import JustDanceGameV2
 from joydance.utils import GameConnectionError
-from websockets.protocol import State
 
 
 class SessionOwnershipTests(unittest.IsolatedAsyncioTestCase):

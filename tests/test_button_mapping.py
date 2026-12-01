@@ -1,7 +1,7 @@
 import asyncio
-from collections import deque
 import json
 import unittest
+from collections import deque
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -9,11 +9,11 @@ from websockets.protocol import State
 
 from joydance.constants import Command
 from joydance.controllers.joycon.joycon_wrapper import JoyConWrapper
-from joydance.controllers.joycon.pycon.constants import JOYCON_L_PRODUCT_ID, JOYCON_R_PRODUCT_ID, JOYCON_PRO_PRODUCT_ID
+from joydance.controllers.joycon.pycon.constants import JOYCON_L_PRODUCT_ID, JOYCON_PRO_PRODUCT_ID, JOYCON_R_PRODUCT_ID
 from joydance.controllers.joycon.pycon.event import ButtonEventJoyCon
+from joydance.games.jdnow.game import JustDanceGameNow
 from joydance.games.v1.game import JustDanceGameV1
 from joydance.games.v2.game import JustDanceGameV2
-from joydance.games.jdnow.game import JustDanceGameNow
 
 
 def controller_with_buttons():

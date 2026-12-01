@@ -14,12 +14,12 @@ from aioquic.quic.configuration import QuicConfiguration
 from aioquic.quic.packet import QuicProtocolVersion
 from aioquic.tls import CipherSuite
 
-from joydance.constants import Command, JD_SERVICE_TIMEOUT, PairingState
+from joydance.constants import JD_SERVICE_TIMEOUT, Command, PairingState
 from joydance.utils import GameConnectionError
-from .connection import HarbourConnection, HarbourProtocol, ROOT_CA
-from .auth import JD23Pairing
-from ..justdance_abstract import JustDanceGameAbstract
 
+from ..justdance_abstract import JustDanceGameAbstract
+from .auth import JD23Pairing
+from .connection import ROOT_CA, HarbourConnection, HarbourProtocol
 
 logger = logging.getLogger(__name__)
 

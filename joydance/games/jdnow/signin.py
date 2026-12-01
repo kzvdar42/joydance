@@ -2,16 +2,16 @@
 
 import asyncio
 import sys
-from threading import Event
 import time
+from threading import Event
 from urllib.parse import urlencode
 from uuid import UUID
 
 import aiohttp
 
 from joydance.utils import GameConnectionError
-from .api import JDNowAPI
 
+from .api import JDNowAPI
 
 UBISOFT_SIGN_IN_URL = "https://connect.ubisoft.com/connect-mobile/landing-page?" + urlencode(
     {

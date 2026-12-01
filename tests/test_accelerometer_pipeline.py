@@ -9,8 +9,8 @@ from joydance.constants import Command
 from joydance.controllers.joycon.joycon_wrapper import JoyConWrapper
 from joydance.controllers.joycon.pycon.constants import (
     JOYCON_L_PRODUCT_ID,
-    JOYCON_R_PRODUCT_ID,
     JOYCON_PRO_PRODUCT_ID,
+    JOYCON_R_PRODUCT_ID,
     JOYCON_VENDOR_ID,
 )
 from joydance.games.v1.game import JustDanceGameV1

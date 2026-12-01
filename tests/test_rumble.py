@@ -1,22 +1,21 @@
 import asyncio
 import json
 import unittest
-from unittest.mock import AsyncMock, Mock, patch
 from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock, patch
 
 from websockets.protocol import State
 
 from joydance.constants import PairingMethod
 from joydance.controllers.joycon.joycon_wrapper import JoyConWrapper
-from joydance.controllers.joycon.rumble_patterns import RUMBLE_PATTERNS
 from joydance.controllers.joycon.pycon.constants import (
-    JOYCON_VENDOR_ID,
     JOYCON_R_PRODUCT_ID,
+    JOYCON_VENDOR_ID,
 )
+from joydance.controllers.joycon.rumble_patterns import RUMBLE_PATTERNS
+from joydance.games.jd23.game import JustDanceGame2023
 from joydance.games.v1.game import JustDanceGameV1
 from joydance.games.v2.game import JustDanceGameV2
-from joydance.games.jd23.game import JustDanceGame2023
-
 
 PLAY_SOUND = json.dumps({"__class": "JD_PlaySound_ConsoleCommandData", "soundIndex": 40})
 

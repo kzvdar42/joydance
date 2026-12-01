@@ -1,7 +1,7 @@
 import asyncio
 import socket
-from types import SimpleNamespace
 import unittest
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 from joydance.constants import PairingState

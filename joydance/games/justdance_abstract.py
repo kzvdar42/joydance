@@ -1,26 +1,29 @@
-from .abstract_game_wrapper import AbstractGameWrapper
 import asyncio
 import json
 import logging
+import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-import time
+
 from websockets.exceptions import ConnectionClosed, InvalidStatus, NegotiationError
 from websockets.protocol import State
+
 from joydance.constants import (
     ACCEL_ACQUISITION_FREQ_HZ,
     ACCEL_ACQUISITION_LATENCY,
     ACCEL_MAX_RANGE,
     FRAME_DURATION,
-    PairingMethod,
-    PairingState,
-    Command,
-    UiLayer,
     JD_HANDSHAKE_TIMEOUT,
     JD_MAX_PROTOCOL_VERSION,
+    Command,
+    PairingMethod,
+    PairingState,
+    UiLayer,
 )
 from joydance.logging_utils import private_log_value
 from joydance.utils import GameConnectionError
+
+from .abstract_game_wrapper import AbstractGameWrapper
 
 logger = logging.getLogger("joydance")
 

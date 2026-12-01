@@ -1,15 +1,15 @@
 import asyncio
-from collections import deque
-from concurrent.futures.process import BrokenProcessPool
 import json
 import math
-from pathlib import Path
 import struct
 import tempfile
-from types import SimpleNamespace
 import unittest
-from unittest.mock import AsyncMock, MagicMock, Mock, patch
 import zlib
+from collections import deque
+from concurrent.futures.process import BrokenProcessPool
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
 from websockets.protocol import State
 
@@ -20,6 +20,7 @@ from joydance.games.jdnow.api import JDNowAPI, parse_json, read_limited, service
 from joydance.games.jdnow.assets import JDNowAssets
 from joydance.games.jdnow.connection import JDNowConnection, decode_payload, encode_frame
 from joydance.games.jdnow.dictionary import DICTIONARY
+from joydance.games.jdnow.game import JustDanceGameNow
 from joydance.games.jdnow.scoring import (
     float32,
     ratio_score,
@@ -30,9 +31,7 @@ from joydance.games.jdnow.scoring import (
 )
 from joydance.games.jdnow.signin import recover_profile
 from joydance.games.jdnow.workers import JDNowScoringWorkers
-from joydance.games.jdnow.game import JustDanceGameNow
 from joydance.utils import GameConnectionError
-
 
 REFERENCE = json.loads((Path(__file__).parent / "fixtures/jdnow_scoring_reference.json").read_text())
 
