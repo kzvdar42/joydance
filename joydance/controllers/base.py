@@ -9,7 +9,9 @@ from joydance.controllers import JoyConWrapper
 logger = logging.getLogger(__name__)
 
 
-CONTROLLER_CLASSES = { JoyConWrapper, }
+CONTROLLER_CLASSES = {
+    JoyConWrapper,
+}
 VENDOR_IDS = set()
 PRODUCT_IDS = set()
 PRODUCT_ID_TO_CONTROLLER_CLASS = {}
@@ -31,7 +33,9 @@ for controller_class in CONTROLLER_CLASSES:
     PRODUCT_IDS.update(controller_class.PRODUCT_IDS)
     for product_id in controller_class.PRODUCT_IDS:
         if product_id in PRODUCT_ID_TO_CONTROLLER_CLASS:
-            raise ValueError(f"Product ID {product_id} is already registered to {PRODUCT_ID_TO_CONTROLLER_CLASS[product_id]}")
+            raise ValueError(
+                f"Product ID {product_id} is already registered to {PRODUCT_ID_TO_CONTROLLER_CLASS[product_id]}"
+            )
         PRODUCT_ID_TO_CONTROLLER_CLASS[product_id] = controller_class
 
 
@@ -67,7 +71,8 @@ async def get_device_ids():
 
 async def update_controllers_list(
     controllers: dict[str, JoyConWrapper] = {},
-    *, get_controller_settings: Callable[[str], dict[str, bool]] | None = None,
+    *,
+    get_controller_settings: Callable[[str], dict[str, bool]] | None = None,
 ) -> dict[str, JoyConWrapper]:
     """Update the controllers list with the new devices."""
     devices = await get_device_ids()

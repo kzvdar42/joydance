@@ -20,7 +20,14 @@ from joydance.games.jdnow.api import JDNowAPI, parse_json, read_limited, service
 from joydance.games.jdnow.assets import JDNowAssets
 from joydance.games.jdnow.connection import JDNowConnection, decode_payload, encode_frame
 from joydance.games.jdnow.dictionary import DICTIONARY
-from joydance.games.jdnow.scoring import float32, ratio_score, read_classifier, resample, score_adaptive_move, score_move
+from joydance.games.jdnow.scoring import (
+    float32,
+    ratio_score,
+    read_classifier,
+    resample,
+    score_adaptive_move,
+    score_move,
+)
 from joydance.games.jdnow.signin import recover_profile
 from joydance.games.jdnow.workers import JDNowScoringWorkers
 from joydance.games.jdnow.game import JustDanceGameNow
@@ -33,7 +40,7 @@ REFERENCE = json.loads((Path(__file__).parent / "fixtures/jdnow_scoring_referenc
 def classifier_bytes(endian=">"):
     data = bytearray(244)
     struct.pack_into(endian + "II", data, 0, 1, 7)
-    struct.pack_into(endian + "fffff", data, 200, .841, .2, 5, .7, .1)
+    struct.pack_into(endian + "fffff", data, 200, 0.841, 0.2, 5, 0.7, 0.1)
     struct.pack_into(endian + "QIiI", data, 220, 0x211C000000000000, 0, 50, 2)
     values = REFERENCE["means"] + REFERENCE["weights"] + REFERENCE["energy"]
     data.extend(struct.pack(endian + "f" * len(values), *values))
@@ -41,12 +48,25 @@ def classifier_bytes(endian=">"):
 
 
 def game():
-    controller = SimpleNamespace(serial="test-jdn", available_shortcuts=set(), rumble_enabled=False,
-        is_connected=Mock(return_value=True), set_accel_collection=Mock(), set_player_led=AsyncMock(),
-        get_latest_command=Mock(return_value=None), get_joystick_command=Mock(return_value=None),
-        get_accel_events=Mock(return_value=[]), animate_connecting_led=AsyncMock())
-    instance = JustDanceGameNow(controller, pairing_code="22965", pairing_method="jdnow",
-                               on_state_changed=AsyncMock(), on_game_message=AsyncMock())
+    controller = SimpleNamespace(
+        serial="test-jdn",
+        available_shortcuts=set(),
+        rumble_enabled=False,
+        is_connected=Mock(return_value=True),
+        set_accel_collection=Mock(),
+        set_player_led=AsyncMock(),
+        get_latest_command=Mock(return_value=None),
+        get_joystick_command=Mock(return_value=None),
+        get_accel_events=Mock(return_value=[]),
+        animate_connecting_led=AsyncMock(),
+    )
+    instance = JustDanceGameNow(
+        controller,
+        pairing_code="22965",
+        pairing_method="jdnow",
+        on_state_changed=AsyncMock(),
+        on_game_message=AsyncMock(),
+    )
     instance.ws = SimpleNamespace(state=State.OPEN, send=AsyncMock(), close=AsyncMock())
     instance.api = SimpleNamespace(profile={"publicID": "public-profile-123456", "pName": "Test dancer"})
     return instance
@@ -83,8 +103,9 @@ class JDNowConfigTests(unittest.TestCase):
             self.assertEqual(config.get_jdnow_player_id("left"), original)
             legacy = guest_state(config, "left")
             original_key = legacy["jdnow_guest"]
-            self.assertEqual(legacy["jdnow_guests"], [
-                {"key": original_key, "name": "Guest 1", "controllers": ["left"]}])
+            self.assertEqual(
+                legacy["jdnow_guests"], [{"key": original_key, "name": "Guest 1", "controllers": ["left"]}]
+            )
             self.assertEqual(guest_state(config, "right")["jdnow_guests"], legacy["jdnow_guests"])
             self.assertIsNone(config.get_jdnow_player_id("left", "new"))
             self.assertEqual(config.get_jdnow_player_id("left"), original)
@@ -94,8 +115,10 @@ class JDNowConfigTests(unittest.TestCase):
             reloaded = ConfigHandler(str(path))
             state = guest_state(reloaded, "left")
             fresh_key = state["jdnow_guest"]
-            self.assertEqual([entry["name"] for entry in state["jdnow_guests"]],
-                             ["Guest 1 · First dancer", "Guest 2 · Renamed dancer"])
+            self.assertEqual(
+                [entry["name"] for entry in state["jdnow_guests"]],
+                ["Guest 1 · First dancer", "Guest 2 · Renamed dancer"],
+            )
             for invalid in (False, -1, 2, 0.0, "0", original):
                 with self.assertRaises(ValueError):
                     reloaded.get_jdnow_player_id("left", invalid)
@@ -106,12 +129,23 @@ class JDNowConfigTests(unittest.TestCase):
             restored = ConfigHandler(str(path))
             self.assertEqual(restored.get_jdnow_player_id("left"), original)
             self.assertEqual(restored.get_jdnow_player_id("left", fresh_key), fresh)
-            self.assertEqual(guest_state(restored, "left"), {"jdnow_guests": [
-                {"key": original_key, "name": "Guest 1 · Borrowed dancer", "controllers": ["left", "right"]},
-                {"key": fresh_key, "name": "Guest 2 · Renamed dancer", "controllers": ["left"]}],
-                "jdnow_guest": original_key})
-            self.assertEqual(guest_state(restored, "right", {original}), {"jdnow_guests": [
-                {"key": fresh_key, "name": "Guest 2 · Renamed dancer", "controllers": ["left"]}], "jdnow_guest": None})
+            self.assertEqual(
+                guest_state(restored, "left"),
+                {
+                    "jdnow_guests": [
+                        {"key": original_key, "name": "Guest 1 · Borrowed dancer", "controllers": ["left", "right"]},
+                        {"key": fresh_key, "name": "Guest 2 · Renamed dancer", "controllers": ["left"]},
+                    ],
+                    "jdnow_guest": original_key,
+                },
+            )
+            self.assertEqual(
+                guest_state(restored, "right", {original}),
+                {
+                    "jdnow_guests": [{"key": fresh_key, "name": "Guest 2 · Renamed dancer", "controllers": ["left"]}],
+                    "jdnow_guest": None,
+                },
+            )
 
     def test_room_and_guest_profile_survive_reload_without_leaking_into_ui_config(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -143,16 +177,22 @@ class JDNowConfigTests(unittest.TestCase):
 
 class JDNowScoringTests(unittest.TestCase):
     def test_periodic_motion_check_preserves_the_energy_cutoff_and_zero_score_feedback(self):
-        classifier = {"means": (1, 3), "weights": (0, 0), "diagonal": True,
-                      "low": .2, "high": 5, "energy": (1, 1)}
+        classifier = {"means": (1, 3), "weights": (0, 0), "diagonal": True, "low": 0.2, "high": 5, "energy": (1, 1)}
         for disabled, derivative, expected_rating, check_required in (
-                (False, 2.99, 0, False), (False, 3, 3, True), (False, 3.01, 3, True),
-                (True, 2.99, 0, False), (True, 3, 1, False), (True, 3.01, 1, False)):
+            (False, 2.99, 0, False),
+            (False, 3, 3, True),
+            (False, 3.01, 3, True),
+            (True, 2.99, 0, False),
+            (True, 3, 1, False),
+            (True, 3.01, 1, False),
+        ):
             with self.subTest(disabled=disabled, derivative=derivative):
                 model = {**classifier, **({"low": -1, "high": -1} if disabled else {})}
                 features = [(56, 1, 1), (61, derivative, 1)]
-                with patch("joydance.games.jdnow.scoring.motion_features", return_value=([], features)), \
-                        patch("joydance.games.jdnow.scoring.periodic_motion", return_value=False) as periodic:
+                with (
+                    patch("joydance.games.jdnow.scoring.motion_features", return_value=([], features)),
+                    patch("joydance.games.jdnow.scoring.periodic_motion", return_value=False) as periodic,
+                ):
                     result = score_move(model, [], 0, 100)
                     self.assertEqual(result[3], expected_rating)
                     self.assertEqual(periodic.call_count, int(check_required))
@@ -165,17 +205,18 @@ class JDNowScoringTests(unittest.TestCase):
                     else:
                         self.assertEqual(suppressed, result)
                     if derivative == 3:
-                        self.assertEqual(result[1], float32(.3))
+                        self.assertEqual(result[1], float32(0.3))
 
     def test_disabled_classifier_thresholds_are_accepted_without_relaxing_other_validation(self):
         for endian in (">", "<"):
-            for low, high in ((-1, -1), (-1, 5), (.2, -1)):
+            for low, high in ((-1, -1), (-1, 5), (0.2, -1)):
                 with self.subTest(endian=endian, low=low, high=high):
                     data = bytearray(classifier_bytes(endian))
                     struct.pack_into(endian + "ff", data, 204, low, high)
                     classifier = read_classifier(data)
-                    self.assertEqual((classifier["low"], classifier["high"]),
-                                     struct.unpack_from(endian + "ff", data, 204))
+                    self.assertEqual(
+                        (classifier["low"], classifier["high"]), struct.unpack_from(endian + "ff", data, 204)
+                    )
                     for distance in (0, 1, 10):
                         self.assertEqual(ratio_score(distance, classifier["low"], classifier["high"]), 0)
                     samples = [(t, 0, -1, 0) for t in range(0, 871, 10)]
@@ -191,9 +232,15 @@ class JDNowScoringTests(unittest.TestCase):
             classifier = read_classifier(classifier_bytes(endian))
             for case in REFERENCE["cases"]:
                 amplitude, frequency = case["amplitude"], case["frequency"]
-                samples = [(t, amplitude * math.sin(t / 1000 * frequency * 2 * math.pi),
-                    -1 + amplitude * .5 * math.cos(t / 1000 * frequency * 2 * math.pi),
-                    amplitude * math.sin(t / 1000 * frequency * 2 * math.pi * .7)) for t in range(0, 871, 10)]
+                samples = [
+                    (
+                        t,
+                        amplitude * math.sin(t / 1000 * frequency * 2 * math.pi),
+                        -1 + amplitude * 0.5 * math.cos(t / 1000 * frequency * 2 * math.pi),
+                        amplitude * math.sin(t / 1000 * frequency * 2 * math.pi * 0.7),
+                    )
+                    for t in range(0, 871, 10)
+                ]
                 with self.subTest(endian=endian, amplitude=amplitude, frequency=frequency):
                     result = score_move(classifier, samples, 0, REFERENCE["duration"])
                     self.assertEqual(result[3], case["result"][3])
@@ -205,21 +252,21 @@ class JDNowScoringTests(unittest.TestCase):
         samples = []
         for timestamp in range(895, 1950, 10):
             angle = (timestamp - 1000) / 1000 * 2 * 2 * math.pi
-            samples.append((timestamp, math.sin(angle), -1 + .5 * math.cos(angle), math.sin(angle * .7)))
+            samples.append((timestamp, math.sin(angle), -1 + 0.5 * math.cos(angle), math.sin(angle * 0.7)))
 
         # The JDNow 9.9.0 ARM64 scorer ranks window 5 highest. The app plays window 8 first.
-        result, pointer, offset = score_adaptive_move(classifier, samples, 1000, 841, .5)
+        result, pointer, offset = score_adaptive_move(classifier, samples, 1000, 841, 0.5)
         self.assertEqual(offset, 4)
         self.assertEqual(result[3], 3)
-        for actual, expected in zip(result[:3], (.94793028, 1.39808905, .92589396)):
+        for actual, expected in zip(result[:3], (0.94793028, 1.39808905, 0.92589396)):
             self.assertAlmostEqual(actual, expected, places=6)
-        self.assertAlmostEqual(pointer, .46666667)
+        self.assertAlmostEqual(pointer, 0.46666667)
         result, pointer, offset = score_adaptive_move(classifier, samples, 1000, 841, pointer)
         self.assertEqual(offset, 14)
         self.assertEqual(result[3], 3)
-        for actual, expected in zip(result[:3], (.95144248, 1.40557182, .92490840)):
+        for actual, expected in zip(result[:3], (0.95144248, 1.40557182, 0.92490840)):
             self.assertAlmostEqual(actual, expected, places=6)
-        self.assertAlmostEqual(pointer, .44)
+        self.assertAlmostEqual(pointer, 0.44)
 
         still = [(timestamp, 0, -1, 0) for timestamp, *_ in samples]
         result, unchanged, offset = score_adaptive_move(classifier, still, 1000, 841, pointer)
@@ -230,19 +277,25 @@ class JDNowScoringTests(unittest.TestCase):
         samples = [(t, 0, -1, 0) for t in range(-100, 301, 25)]
         starts = (100, 75, 50, 25, 0, -25, -50)
         for scores, periodic_starts, expected_score, expected_pointer, expected_checks in (
-                ((.75, .8, .75, .8, .5, .25, .1), {75, 25}, float32(.1), .4, [25, 75, 100]),
-                ((.75,) * 7, {-50}, .75, .4, [25, 100, 75, 50, 0, -25, -50]),
-                ((.75,) * 7, set(), .75, .5, [25, 100, 75, 50, 0, -25, -50])):
+            ((0.75, 0.8, 0.75, 0.8, 0.5, 0.25, 0.1), {75, 25}, float32(0.1), 0.4, [25, 75, 100]),
+            ((0.75,) * 7, {-50}, 0.75, 0.4, [25, 100, 75, 50, 0, -25, -50]),
+            ((0.75,) * 7, set(), 0.75, 0.5, [25, 100, 75, 50, 0, -25, -50]),
+        ):
             with self.subTest(periodic_starts=periodic_starts):
                 upper_by_start = dict(zip(starts, scores))
+
                 def prepare(classifier, motion, start, duration):
                     score = upper_by_start[start]
-                    return (score, 1.0, 1.0, 3), [start] if score >= .25 else None
+                    return (score, 1.0, 1.0, 3), [start] if score >= 0.25 else None
 
-                with patch("joydance.games.jdnow.scoring._score_before_periodicity", side_effect=prepare), \
-                        patch("joydance.games.jdnow.scoring.periodic_motion",
-                              side_effect=lambda classifier, magnitudes, duration: magnitudes[0] in periodic_starts) as check:
-                    result, pointer, offset = score_adaptive_move({}, samples, 0, 100, .5)
+                with (
+                    patch("joydance.games.jdnow.scoring._score_before_periodicity", side_effect=prepare),
+                    patch(
+                        "joydance.games.jdnow.scoring.periodic_motion",
+                        side_effect=lambda classifier, magnitudes, duration: magnitudes[0] in periodic_starts,
+                    ) as check,
+                ):
+                    result, pointer, offset = score_adaptive_move({}, samples, 0, 100, 0.5)
                 self.assertEqual(result[0], expected_score)
                 self.assertEqual(offset, 25)
                 self.assertAlmostEqual(pointer, expected_pointer)
@@ -252,14 +305,19 @@ class JDNowScoringTests(unittest.TestCase):
         for data in (b"", classifier_bytes()[:243], classifier_bytes()[:-4], classifier_bytes() + b"extra"):
             with self.assertRaises(ValueError):
                 read_classifier(data)
-        for offset, fmt, value in ((4, "I", 99), (232, "i", 100000), (200, "f", float("nan")), (208, "f", .1)):
+        for offset, fmt, value in ((4, "I", 99), (232, "i", 100000), (200, "f", float("nan")), (208, "f", 0.1)):
             data = bytearray(classifier_bytes())
             struct.pack_into(">" + fmt, data, offset, value)
             with self.assertRaises(ValueError):
                 read_classifier(data)
-        for samples in ([], [(0, 0, 0, 0)], [(1, 0, 0, 0), (0, 0, 0, 0)],
-                        [(0, float("nan"), 0, 0), (1, 0, 0, 0)],
-                        [(0, 1001, 0, 0), (1, 0, 0, 0)], [(0, 0, 0), (1, 0, 0, 0)]):
+        for samples in (
+            [],
+            [(0, 0, 0, 0)],
+            [(1, 0, 0, 0), (0, 0, 0, 0)],
+            [(0, float("nan"), 0, 0), (1, 0, 0, 0)],
+            [(0, 1001, 0, 0), (1, 0, 0, 0)],
+            [(0, 0, 0), (1, 0, 0, 0)],
+        ):
             with self.assertRaises(ValueError):
                 resample(samples, 0, 100)
 
@@ -271,7 +329,7 @@ class JDNowScoringWorkerTests(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(workers.close)
         classifier = read_classifier(classifier_bytes())
         motion = [(t, math.sin(t / 100), -1, math.cos(t / 75)) for t in range(895, 1950, 5)]
-        args = [(classifier, motion, 1000, 841, pointer) for pointer in (.4, .6)]
+        args = [(classifier, motion, 1000, 841, pointer) for pointer in (0.4, 0.6)]
         expected = [score_adaptive_move(*move) for move in args]
 
         workers.prepare(1)
@@ -289,7 +347,7 @@ class JDNowScoringWorkerTests(unittest.IsolatedAsyncioTestCase):
         self.addCleanup(workers.close)
         workers._executor = Mock()
         workers._executor.submit.side_effect = BrokenProcessPool("worker stopped")
-        args = (read_classifier(classifier_bytes()), [(t, 0, -1, 0) for t in range(0, 960, 5)], 0, 841, .5)
+        args = (read_classifier(classifier_bytes()), [(t, 0, -1, 0) for t in range(0, 960, 5)], 0, 841, 0.5)
         expected = score_adaptive_move(*args)
         with self.assertLogs("joydance.games.jdnow.workers", level="WARNING"):
             self.assertEqual(await workers.score(*args), expected)
@@ -339,10 +397,14 @@ class JDNowAPITests(unittest.IsolatedAsyncioTestCase):
     def session_with_responses(self, responses):
         contexts = []
         for status, body in responses:
+
             async def chunks(size, body=body):
                 yield json.dumps(body).encode()
+
             context = MagicMock()
-            context.__aenter__.return_value = SimpleNamespace(status=status, content=SimpleNamespace(iter_chunked=chunks))
+            context.__aenter__.return_value = SimpleNamespace(
+                status=status, content=SimpleNamespace(iter_chunked=chunks)
+            )
             contexts.append(context)
         return Mock(request=Mock(side_effect=contexts))
 
@@ -350,8 +412,14 @@ class JDNowAPITests(unittest.IsolatedAsyncioTestCase):
         profile = {"_id": "private-profile-123456", "publicID": "public-profile-123456", "pName": "Original"}
         hello = {"dancercard": profile, "authToken": "new-token", "api": "https://api.justdancenow.com/v1/"}
         relay = {"func": "updateDancercard", "player": {"name": "test"}}
-        session = self.session_with_responses([(401, {}), (200, {"userToken": "guest-token"}),
-            (200, hello), (200, {"updated": {"pName": "test"}, "passToDRS": [relay]})])
+        session = self.session_with_responses(
+            [
+                (401, {}),
+                (200, {"userToken": "guest-token"}),
+                (200, hello),
+                (200, {"updated": {"pName": "test"}, "passToDRS": [relay]}),
+            ]
+        )
         saved = Mock()
         api = JDNowAPI(session, profile["_id"], saved)
         api.profile, api.auth_token = dict(profile), "expired-token"
@@ -376,7 +444,9 @@ class JDNowAPITests(unittest.IsolatedAsyncioTestCase):
         for changed_identity in (False, True):
             profile = {**original, **({"publicID": "different-profile-123456"} if changed_identity else {})}
             hello = {"dancercard": profile, "authToken": "new-token", "api": "https://api.justdancenow.com/v1/"}
-            session = self.session_with_responses([(401, {}), (200, {"userToken": "guest-token"}), (200, hello), (401, {})])
+            session = self.session_with_responses(
+                [(401, {}), (200, {"userToken": "guest-token"}), (200, hello), (401, {})]
+            )
             api = JDNowAPI(session, original["_id"])
             api.profile, api.auth_token = dict(original), "expired-token"
             with self.assertRaises(ValueError if changed_identity else GameConnectionError):
@@ -389,26 +459,52 @@ class JDNowAPITests(unittest.IsolatedAsyncioTestCase):
     async def test_concurrent_expired_requests_share_one_guest_renewal(self):
         api = JDNowAPI(None, "private-profile-123456")
         api.auth_token, api.profile = "expired-token", {"publicID": "public-profile-123456"}
+
         async def login(refreshed):
             await asyncio.sleep(0)
             refreshed.auth_token = "new-token"
             refreshed.profile = dict(api.profile)
+
         with patch.object(JDNowAPI, "login", autospec=True, side_effect=login) as renew:
             await asyncio.gather(api._refresh_auth("expired-token"), api._refresh_auth("expired-token"))
         self.assertEqual(renew.await_count, 1)
 
     async def test_rename_uses_the_confirmed_name_and_preserves_the_room_profile(self):
         api = JDNowAPI(None, "private-profile-123456")
-        profile = {"favorites": ["TestSong"], "avatar": 4, "fullBodyAvatar": 1004, "country": "GB",
-                   "ftueDatas": '{"states":{"PlaylistLimit":0}}'}
+        profile = {
+            "favorites": ["TestSong"],
+            "avatar": 4,
+            "fullBodyAvatar": 1004,
+            "country": "GB",
+            "ftueDatas": '{"states":{"PlaylistLimit":0}}',
+        }
         api.profile = {"pName": "Original", **profile}
         relay = {"func": "updateDancercard", "player": {"name": "New Dancer", "avatar": 5}}
-        api.request = AsyncMock(return_value=json.dumps({"updated": {"pName": "New Dancer"}, "passToDRS": [relay]}).encode())
-        self.assertEqual(await api.rename_player("  New  Dancer  "), [
-            {"func": "updateDancercard", "player": {"name": "New Dancer", "avatar": 5, "fullBodyAvatar": 1004,
-                                                   "country": "GB", "ftueDatas": profile["ftueDatas"]}}])
-        api.request.assert_awaited_once_with("POST", api.jdns + "updateDancercard", authenticated=True,
-                                           json={"_id": "private-profile-123456", "pName": "New  Dancer"}, limit=1024 * 1024)
+        api.request = AsyncMock(
+            return_value=json.dumps({"updated": {"pName": "New Dancer"}, "passToDRS": [relay]}).encode()
+        )
+        self.assertEqual(
+            await api.rename_player("  New  Dancer  "),
+            [
+                {
+                    "func": "updateDancercard",
+                    "player": {
+                        "name": "New Dancer",
+                        "avatar": 5,
+                        "fullBodyAvatar": 1004,
+                        "country": "GB",
+                        "ftueDatas": profile["ftueDatas"],
+                    },
+                }
+            ],
+        )
+        api.request.assert_awaited_once_with(
+            "POST",
+            api.jdns + "updateDancercard",
+            authenticated=True,
+            json={"_id": "private-profile-123456", "pName": "New  Dancer"},
+            limit=1024 * 1024,
+        )
         self.assertEqual(api.profile, {"pName": "New Dancer", **profile})
         for value in (None, "", "   ", "a" * 21, "a" * 19 + "\U0001f600", "Name\nNext", "Name\x00", "\ud800"):
             with self.assertRaises(ValueError):
@@ -426,15 +522,21 @@ class JDNowAPITests(unittest.IsolatedAsyncioTestCase):
         api.request = AsyncMock(return_value=json.dumps(entries).encode())
         self.assertEqual(await api.categories(), entries)
         self.assertTrue(api.request.await_args.kwargs["authenticated"])
-        for entries in ({}, [{"id": "../escape", "songs": []}], [{"id": "Test", "songs": "Alpha"}],
-                        [{"id": "Test", "songs": ["../escape"]}], [{"id": "Test", "songs": [], "trackingId": {}}]):
+        for entries in (
+            {},
+            [{"id": "../escape", "songs": []}],
+            [{"id": "Test", "songs": "Alpha"}],
+            [{"id": "Test", "songs": ["../escape"]}],
+            [{"id": "Test", "songs": [], "trackingId": {}}],
+        ):
             api.request = AsyncMock(return_value=json.dumps(entries).encode())
             with self.assertRaises(ValueError):
                 await api.categories()
 
     async def test_guest_requests_identify_the_desktop_platform(self):
         async def chunks(size):
-            yield b'{}'
+            yield b"{}"
+
         response = SimpleNamespace(status=200, content=SimpleNamespace(iter_chunked=chunks))
         context = MagicMock()
         context.__aenter__.return_value = response
@@ -447,10 +549,14 @@ class JDNowAPITests(unittest.IsolatedAsyncioTestCase):
     async def test_login_uses_guest_sentinel_and_saves_server_identity(self):
         saved = Mock()
         api = JDNowAPI(None, on_guest=saved)
-        hello = {"dancercard": {"_id": "private-profile-123456", "publicID": "public-profile-123456", "pName": "Dancer"},
-                 "authToken": "synthetic-token", "api": "https://api.justdancenow.com/v1/"}
-        api.request = AsyncMock(side_effect=[json.dumps(value).encode() for value in (
-            {"userToken": "synthetic-user-token"}, hello)])
+        hello = {
+            "dancercard": {"_id": "private-profile-123456", "publicID": "public-profile-123456", "pName": "Dancer"},
+            "authToken": "synthetic-token",
+            "api": "https://api.justdancenow.com/v1/",
+        }
+        api.request = AsyncMock(
+            side_effect=[json.dumps(value).encode() for value in ({"userToken": "synthetic-user-token"}, hello)]
+        )
         self.assertEqual(await api.login(), hello)
         self.assertEqual(api.request.await_args_list[0].args[1], "https://jdns.justdancenow.com/getUserToken/")
         self.assertEqual(api.request.await_args_list[0].kwargs["params"], {"_id": "Hello"})
@@ -462,11 +568,19 @@ class JDNowAPITests(unittest.IsolatedAsyncioTestCase):
     async def test_ubisoft_sign_in_can_link_a_dancer_without_changing_its_id(self):
         token = (200, {"userToken": "synthetic-user-token"})
         guest = {"_id": "temporary-profile-1234", "publicID": "temporary-public-1234"}
-        linked = {**guest, "pName": "Linked Dancer", "ubiConnectIdMapped": True,
-                  "syncData": {"localAccountData": {"globalLevel": 1}, "serverAccountData": {"globalLevel": 10}}}
+        linked = {
+            **guest,
+            "pName": "Linked Dancer",
+            "ubiConnectIdMapped": True,
+            "syncData": {"localAccountData": {"globalLevel": 1}, "serverAccountData": {"globalLevel": 10}},
+        }
 
         def hello(profile):
-            return 200, {"dancercard": profile, "authToken": "synthetic-token", "api": "https://api.justdancenow.com/v1/"}
+            return 200, {
+                "dancercard": profile,
+                "authToken": "synthetic-token",
+                "api": "https://api.justdancenow.com/v1/",
+            }
 
         user_id = "12345678-1234-1234-1234-123456789abc"
         session = self.session_with_responses((token, hello(guest), token, hello(linked), token, hello(linked)))
@@ -482,12 +596,16 @@ class JDNowAPITests(unittest.IsolatedAsyncioTestCase):
     async def test_region_redirect_and_endpoint_validation(self):
         api = JDNowAPI(None)
         api.jdns = "https://first.justdancenow.com/"
-        api.request = AsyncMock(side_effect=[b'{"jdns":"https://second.justdancenow.com/"}',
-                                             b'{"drs":"drs.justdancenow.com","port":4001}'])
+        api.request = AsyncMock(
+            side_effect=[b'{"jdns":"https://second.justdancenow.com/"}', b'{"drs":"drs.justdancenow.com","port":4001}']
+        )
         self.assertEqual(await api.room_endpoint("22965"), ("drs.justdancenow.com", 4001))
         self.assertTrue(api.request.await_args_list[1].args[1].startswith("https://second."))
-        for endpoint in ({"drs": "127.0.0.1", "port": 4001}, {"drs": "drs.justdancenow.com.evil.test", "port": 443},
-                         {"drs": "drs.justdancenow.com", "port": True}):
+        for endpoint in (
+            {"drs": "127.0.0.1", "port": 4001},
+            {"drs": "drs.justdancenow.com.evil.test", "port": 443},
+            {"drs": "drs.justdancenow.com", "port": True},
+        ):
             api.request = AsyncMock(return_value=json.dumps(endpoint).encode())
             with self.assertRaises((ValueError, GameConnectionError)):
                 await api.room_endpoint("22965")
@@ -498,8 +616,12 @@ class JDNowAPITests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             await api.request("GET", "https://cdn.justdancenow.com/asset", authenticated=True)
         api.session.request.assert_not_called()
-        for url in ("http://jdns.justdancenow.com/", "https://jdns.justdancenow.com.evil.test/",
-                    "https://user:pass@jdns.justdancenow.com/", "https://127.0.0.1/"):
+        for url in (
+            "http://jdns.justdancenow.com/",
+            "https://jdns.justdancenow.com.evil.test/",
+            "https://user:pass@jdns.justdancenow.com/",
+            "https://127.0.0.1/",
+        ):
             with self.assertRaises(ValueError):
                 service_url(url)
         self.assertEqual(parse_json(b'callback({"moves":[]});', jsonp=True), {"moves": []})
@@ -510,6 +632,7 @@ class JDNowAPITests(unittest.IsolatedAsyncioTestCase):
         async def chunks(size):
             for value in (b"first", b"second", b"third"):
                 yield value
+
         response = SimpleNamespace(content=SimpleNamespace(iter_chunked=chunks))
         self.assertEqual(await read_limited(response, 32), b"firstsecondthird")
         with self.assertRaises(ValueError):
@@ -540,8 +663,9 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("Banana", instance._state["song_search_feedback"]["text"])
             await instance._confirmation_tasks["song_search_feedback"]
         messages = [json.loads(call.args[0]) for call in instance.ws.send.await_args_list]
-        self.assertEqual(messages, [{"func": "tabRest", "tabName": "songlist"},
-                                    {"func": "navRest", "song": "IdB", "category": ""}])
+        self.assertEqual(
+            messages, [{"func": "tabRest", "tabName": "songlist"}, {"func": "navRest", "song": "IdB", "category": ""}]
+        )
         self.assertEqual((instance._tab, instance._category, instance._current_song), ("songlist", "", "IdB"))
         self.assertFalse(instance._playlist_picker)
         self.assertFalse(instance._purchase_pending)
@@ -576,9 +700,12 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(instance._state["song_search_results"], [])
         self.assertEqual(instance._state["song_search_total"], 0)
         for connected, main, phase, collecting in (
-                (True, True, "dancing", True), (True, True, "coach", False),
-                (True, False, "browsing", False), (False, True, "browsing", False),
-                (True, True, "browsing", True)):
+            (True, True, "dancing", True),
+            (True, True, "coach", False),
+            (True, False, "browsing", False),
+            (False, True, "browsing", False),
+            (True, True, "browsing", True),
+        ):
             instance.is_connected, instance._is_main_player = connected, main
             instance._phase, instance.should_start_accelerometer = phase, collecting
             await instance.on_state_changed({})
@@ -597,9 +724,11 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
         instance.api.player_id = "private-profile-123456"
         instance._on_guest = Mock()
         relay = {"func": "updateDancercard", "player": {"name": "New Dancer"}}
+
         async def rename(name):
             instance.api.profile["pName"] = name
             return [relay]
+
         instance.api.rename_player = AsyncMock(side_effect=rename)
         with patch("joydance.games.jdnow.game.CONFIRMATION_SECONDS", 0):
             await instance.rename_player("New Dancer")
@@ -646,9 +775,13 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
                 instance._on_guest.assert_called_once_with("private-profile-123456", "New Dancer")
                 self.assertEqual(instance._state["player_name"], "New Dancer")
                 instance._reset_input_state()
-                self.assertEqual(instance._state["player_rename_feedback"], {
-                    "text": "Player name saved. Reconnect to update the Dance Room.", "error": True,
-                })
+                self.assertEqual(
+                    instance._state["player_rename_feedback"],
+                    {
+                        "text": "Player name saved. Reconnect to update the Dance Room.",
+                        "error": True,
+                    },
+                )
                 self.assertFalse(instance._confirmation_tasks)
 
     async def test_search_and_rename_feedback_are_independent(self):
@@ -658,7 +791,9 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
         rename_error = {"text": "Rename failed.", "error": True}
         with patch("joydance.games.jdnow.game.CONFIRMATION_SECONDS", 0):
             await instance.select_song("IdZ")
-            await instance.on_state_changed({"player_rename_feedback": rename_error, "song_search_feedback": search_error})
+            await instance.on_state_changed(
+                {"player_rename_feedback": rename_error, "song_search_feedback": search_error}
+            )
             await instance._confirmation_tasks["song_search_feedback"]
         await instance.on_message('{"func":"navRest","category":"","song":"IdZ","sender":"web"}')
         self.assertEqual(instance._state["player_rename_feedback"], rename_error)
@@ -669,12 +804,18 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
 
     def navigation_game(self):
         instance = game()
-        instance.catalog = {"IdA": {"name": "Zulu"}, "IdB": {"name": "Banana"},
-                            "IdZ": {"name": "alpha"}, "Hidden": {"name": "A hidden song"}}
-        instance._configure_navigation([
-            {"id": "Mix", "songs": ["IdA", "Missing", "IdZ", "IdA", "Hidden"]},
-            {"id": "Exclusive", "trackingId": "UVS", "songs": ["Hidden"]},
-        ])
+        instance.catalog = {
+            "IdA": {"name": "Zulu"},
+            "IdB": {"name": "Banana"},
+            "IdZ": {"name": "alpha"},
+            "Hidden": {"name": "A hidden song"},
+        }
+        instance._configure_navigation(
+            [
+                {"id": "Mix", "songs": ["IdA", "Missing", "IdZ", "IdA", "Hidden"]},
+                {"id": "Exclusive", "trackingId": "UVS", "songs": ["Hidden"]},
+            ]
+        )
         return instance
 
     async def test_all_songs_follow_display_titles_and_do_not_skip_the_first_song(self):
@@ -722,12 +863,18 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
     async def test_playlist_picker_follows_visible_service_order_and_updates_favorites(self):
         instance = self.navigation_game()
         instance.is_connected = instance._is_main_player = True
-        categories = [{"id": key, "name": key, "songs": songs, **flags} for key, songs, flags in (
-            ("Mix", ["IdZ", "IdA"], {}), ("Hidden", ["IdA"], {"isHiddenForAll": True}),
-            ("TV", ["IdA"], {"isShowOnlyForTvos": True}), ("Pack", ["IdA"], {"isSongPack": True}),
-            ("FTUE", ["IdA"], {"trackingId": "FTUE"}), ("Empty", [], {}),
-            ("Featured", ["IdB"], {"isFeatured": True}),
-        )]
+        categories = [
+            {"id": key, "name": key, "songs": songs, **flags}
+            for key, songs, flags in (
+                ("Mix", ["IdZ", "IdA"], {}),
+                ("Hidden", ["IdA"], {"isHiddenForAll": True}),
+                ("TV", ["IdA"], {"isShowOnlyForTvos": True}),
+                ("Pack", ["IdA"], {"isSongPack": True}),
+                ("FTUE", ["IdA"], {"trackingId": "FTUE"}),
+                ("Empty", [], {}),
+                ("Featured", ["IdB"], {"isFeatured": True}),
+            )
+        ]
         instance._configure_navigation(categories)
         await instance._switch_tab("playlist")
         self.assertEqual(instance.controller.available_shortcuts, {Command.GOTO_SONGSTAB})
@@ -749,19 +896,42 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
         instance._feedback = AsyncMock()
         instance._playlists["Other"] = ["IdZ", "IdB"]
         instance._playlist_order = ["Mix", "Other"]
-        commands = deque([Command.GOTO_PLAYLISTSTAB, Command.RIGHT, Command.ACCEPT,
-                          Command.DOWN, Command.BACK, Command.GOTO_SONGSTAB])
+        commands = deque(
+            [
+                Command.GOTO_PLAYLISTSTAB,
+                Command.RIGHT,
+                Command.ACCEPT,
+                Command.DOWN,
+                Command.BACK,
+                Command.GOTO_SONGSTAB,
+            ]
+        )
         instance.controller.get_latest_command.side_effect = lambda **kwargs: commands.popleft()
+
         async def advance(duration):
             if not commands:
                 raise asyncio.CancelledError
+
         with patch("joydance.games.jdnow.game.asyncio.sleep", side_effect=advance):
             with self.assertRaises(asyncio.CancelledError):
                 await instance.send_command()
         messages = [json.loads(call.args[0]) for call in instance.ws.send.await_args_list]
-        self.assertEqual([m["func"] for m in messages], ["tabRest", "playlistSelected", "playlistSelected",
-                                                        "navRest", "navRest", "playlistSelected", "tabRest", "navRest"])
-        self.assertEqual([m["category"] for m in messages if m["func"] == "playlistSelected"], ["Mix", "Other", "Other"])
+        self.assertEqual(
+            [m["func"] for m in messages],
+            [
+                "tabRest",
+                "playlistSelected",
+                "playlistSelected",
+                "navRest",
+                "navRest",
+                "playlistSelected",
+                "tabRest",
+                "navRest",
+            ],
+        )
+        self.assertEqual(
+            [m["category"] for m in messages if m["func"] == "playlistSelected"], ["Mix", "Other", "Other"]
+        )
         self.assertEqual([m["song"] for m in messages if m["func"] == "navRest"], ["IdZ", "IdB", "IdZ"])
         self.assertEqual(instance._tab, "songlist")
         self.assertFalse(instance._playlist_picker)
@@ -770,11 +940,12 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_navigation_uses_warning_rumble_only_at_list_edges(self):
         for category, song, picker, direction, busy, expected in (
-                ("", "IdZ", False, Command.UP, False, [37]),
-                ("Mix", "IdZ", False, Command.DOWN, False, [37]),
-                ("Mix", "", True, Command.RIGHT, False, [37]),
-                ("Mix", "IdZ", False, Command.DOWN, True, []),
-                ("Unavailable", "", False, Command.RIGHT, False, [])):
+            ("", "IdZ", False, Command.UP, False, [37]),
+            ("Mix", "IdZ", False, Command.DOWN, False, [37]),
+            ("Mix", "", True, Command.RIGHT, False, [37]),
+            ("Mix", "IdZ", False, Command.DOWN, True, []),
+            ("Unavailable", "", False, Command.RIGHT, False, []),
+        ):
             with self.subTest(category=category, picker=picker, busy=busy):
                 instance = self.navigation_game()
                 instance.is_connected = instance._is_main_player = True
@@ -805,8 +976,10 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
             if frame == len(sticks):
                 raise asyncio.CancelledError
 
-        with patch("joydance.games.jdnow.game.asyncio.sleep", side_effect=advance), \
-                patch("joydance.games.jdnow.game.time.monotonic", side_effect=lambda: frame * .5):
+        with (
+            patch("joydance.games.jdnow.game.asyncio.sleep", side_effect=advance),
+            patch("joydance.games.jdnow.game.time.monotonic", side_effect=lambda: frame * 0.5),
+        ):
             with self.assertRaises(asyncio.CancelledError):
                 await instance.send_command()
         self.assertEqual(feedback, [(1, 37), (5, 37)])
@@ -869,8 +1042,9 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_navigation_waits_for_replies_without_changing_selection_or_spending_coins(self):
         for queue, target, reply in (
-                ("_pending_tabs", "songlist", {"func": "tabRest", "tabName": "songlist"}),
-                ("_pending_navigation", ("IdA", ""), {"func": "navRest", "song": "IdA", "category": ""})):
+            ("_pending_tabs", "songlist", {"func": "tabRest", "tabName": "songlist"}),
+            ("_pending_navigation", ("IdA", ""), {"func": "navRest", "song": "IdA", "category": ""}),
+        ):
             with self.subTest(queue=queue):
                 instance = self.navigation_game()
                 instance.is_connected = instance._is_main_player = True
@@ -897,8 +1071,15 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
         for expected in ("IdZ", "IdA"):
             await instance._navigate(Command.RIGHT)
             self.assertEqual(instance._current_song, expected)
-        await instance.on_message(json.dumps({"func": "favoritesChanged", "playerID": "public-profile-123456",
-                                              "favorites": ["IdB", "Missing", "IdZ", "IdB"]}))
+        await instance.on_message(
+            json.dumps(
+                {
+                    "func": "favoritesChanged",
+                    "playerID": "public-profile-123456",
+                    "favorites": ["IdB", "Missing", "IdZ", "IdB"],
+                }
+            )
+        )
         await instance._navigate(Command.RIGHT)
         self.assertEqual(instance._current_song, "IdB")
         with self.assertRaises(ValueError):
@@ -909,16 +1090,21 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
         instance.is_connected = instance._is_main_player = True
         sticks = [Command.RIGHT, None, Command.RIGHT] + [Command.RIGHT] * 5
         frame = 0
+
         def joystick():
             return sticks[frame]
+
         async def advance(duration):
             nonlocal frame
             frame += 1
             if frame == len(sticks):
                 raise asyncio.CancelledError
+
         instance.controller.get_joystick_command.side_effect = joystick
-        with patch("joydance.games.jdnow.game.asyncio.sleep", side_effect=advance), \
-                patch("joydance.games.jdnow.game.time.monotonic", side_effect=lambda: frame * .05):
+        with (
+            patch("joydance.games.jdnow.game.asyncio.sleep", side_effect=advance),
+            patch("joydance.games.jdnow.game.time.monotonic", side_effect=lambda: frame * 0.05),
+        ):
             with self.assertRaises(asyncio.CancelledError):
                 await instance.send_command()
         messages = [json.loads(call.args[0]) for call in instance.ws.send.await_args_list]
@@ -946,8 +1132,13 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
                 app_keys.JDNOW_SCORING_WORKERS: scoring_workers,
                 app_keys.JDNOW_ASSETS: assets,
             }
-            data = {"controller_serial": controller.serial, "pairing_method": "jdnow", "pairing_code": "22965",
-                    "host_ip_addr": "", "console_ip_addr": ""}
+            data = {
+                "controller_serial": controller.serial,
+                "pairing_method": "jdnow",
+                "pairing_code": "22965",
+                "host_ip_addr": "",
+                "console_ip_addr": "",
+            }
             with patch.object(JustDanceGameNow, "start_pair", new=AsyncMock(return_value=Mock())):
                 await dance.connect_controller(app, Mock(), data)
                 connection = app[app_keys.GAME_CONNECTIONS][controller.serial]
@@ -968,13 +1159,16 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(restored._player_id, original)
                 restored._on_guest(original, "Original")
                 await restored.on_state_changed({"state": PairingState.DISCONNECTED.value})
-            self.assertEqual(ConfigHandler(config.current_cfg_path).get_jdnow_player_id(controller.serial),
-                             original)
+            self.assertEqual(ConfigHandler(config.current_cfg_path).get_jdnow_player_id(controller.serial), original)
             info = app[app_keys.CONTROLLERS_INFO][controller.serial]
-            self.assertEqual([guest["name"] for guest in info["jdnow_guests"]], ["Guest 1 · Original", "Guest 2 · Fresh"])
+            self.assertEqual(
+                [guest["name"] for guest in info["jdnow_guests"]], ["Guest 1 · Original", "Guest 2 · Fresh"]
+            )
             self.assertEqual(info["jdnow_guest"], original_key)
             self.assertNotIn("private-profile", json.dumps(info))
-            restored.get_state = AsyncMock(return_value={"name": "Joy-Con", "color": "blue", "serial": controller.serial})
+            restored.get_state = AsyncMock(
+                return_value={"name": "Joy-Con", "color": "blue", "serial": controller.serial}
+            )
             with patch.object(dance, "update_controllers_list", new=AsyncMock()):
                 listed = await dance.update_controllers_info(app)
             self.assertEqual(listed[0]["jdnow_guests"], info["jdnow_guests"])
@@ -1008,14 +1202,25 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
                 await connection.on_state_changed({"connection_requested": True, "state": PairingState.PAIRING.value})
                 return Mock()
 
-            data = {"pairing_method": "jdnow", "pairing_code": "22965", "host_ip_addr": "",
-                    "console_ip_addr": "", "jdnow_guest": entry["key"]}
+            data = {
+                "pairing_method": "jdnow",
+                "pairing_code": "22965",
+                "host_ip_addr": "",
+                "console_ip_addr": "",
+                "jdnow_guest": entry["key"],
+            }
             with patch.object(JustDanceGameNow, "start_pair", new=start_pair):
-                results = await asyncio.gather(*(dance.connect_controller(app, browser, {**data, "controller_serial": serial})
-                                                 for serial in controllers), return_exceptions=True)
+                results = await asyncio.gather(
+                    *(
+                        dance.connect_controller(app, browser, {**data, "controller_serial": serial})
+                        for serial in controllers
+                    ),
+                    return_exceptions=True,
+                )
                 self.assertEqual(results.count(None), 1)
-                self.assertTrue(any(isinstance(error, GameConnectionError) and "already in use" in str(error)
-                                    for error in results))
+                self.assertTrue(
+                    any(isinstance(error, GameConnectionError) and "already in use" in str(error) for error in results)
+                )
                 owner, connection = next(iter(app[app_keys.GAME_CONNECTIONS].items()))
                 other = "right" if owner == "left" else "left"
                 self.assertEqual(connection._player_id, player_id)
@@ -1035,21 +1240,45 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
                     await finish_close.wait()
 
                 connection.ws = SimpleNamespace(state=State.OPEN, close=close)
-                switching = asyncio.create_task(dance.connect_controller(app, browser, {
-                    **replacement, "controller_serial": owner,
-                }))
+                switching = asyncio.create_task(
+                    dance.connect_controller(
+                        app,
+                        browser,
+                        {
+                            **replacement,
+                            "controller_serial": owner,
+                        },
+                    )
+                )
                 try:
                     await asyncio.wait_for(close_started.wait(), 1)
                     with self.assertRaisesRegex(GameConnectionError, "already in use"):
-                        await asyncio.wait_for(dance.connect_controller(app, browser, {
-                            **data, "controller_serial": other,
-                        }), 1)
-                    await asyncio.wait_for(dance.connect_controller(app, browser, {
-                        **replacement, "controller_serial": other, "pairing_code": "54321",
-                    }), 1)
+                        await asyncio.wait_for(
+                            dance.connect_controller(
+                                app,
+                                browser,
+                                {
+                                    **data,
+                                    "controller_serial": other,
+                                },
+                            ),
+                            1,
+                        )
+                    await asyncio.wait_for(
+                        dance.connect_controller(
+                            app,
+                            browser,
+                            {
+                                **replacement,
+                                "controller_serial": other,
+                                "pairing_code": "54321",
+                            },
+                        ),
+                        1,
+                    )
                 finally:
                     finish_close.set()
-                    result, = await asyncio.gather(switching, return_exceptions=True)
+                    (result,) = await asyncio.gather(switching, return_exceptions=True)
 
                 self.assertIsInstance(result, GameConnectionError)
                 self.assertIn("already in use", str(result))
@@ -1073,8 +1302,9 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
         sent = json.loads(instance.ws.send.await_args.args[0])
         self.assertEqual(sent, {"func": "joinRoom", "roomID": 22965, "dancercardID": "public-profile-123456"})
         self.assertFalse(instance.is_connected)
-        await instance.on_message(json.dumps({"func": "playerJoined", "isController": False, "numberOfPlayersInRoom": 2,
-                                              "song": "TestSong"}))
+        await instance.on_message(
+            json.dumps({"func": "playerJoined", "isController": False, "numberOfPlayersInRoom": 2, "song": "TestSong"})
+        )
         self.assertTrue(instance.is_connected)
         self.assertFalse(instance._is_main_player)
         instance.controller.set_player_led.assert_awaited_with(2, flash=True)
@@ -1086,8 +1316,9 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
     async def test_room_controller_transfer_updates_main_controls(self):
         instance = self.navigation_game()
         instance.is_connected = True
-        await instance.on_message('{"func":"controllerChanged","isController":true,'
-                                  '"isDeviceAsController":true,"newController":{}}')
+        await instance.on_message(
+            '{"func":"controllerChanged","isController":true,"isDeviceAsController":true,"newController":{}}'
+        )
         self.assertTrue(instance._state["is_main_player"])
         self.assertTrue(instance._state["song_search_enabled"])
         self.assertTrue(instance._device_as_controller)
@@ -1115,7 +1346,11 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
     async def test_server_join_error_does_not_report_connected_or_log_secrets(self):
         instance = game()
         with self.assertRaises(GameConnectionError) as failure:
-            await instance.on_message(json.dumps({"func": "joinRoom", "error": "Error joining room 22965 - Error: 500 - Internal Server Error"}))
+            await instance.on_message(
+                json.dumps(
+                    {"func": "joinRoom", "error": "Error joining room 22965 - Error: 500 - Internal Server Error"}
+                )
+            )
         self.assertIn("500", str(failure.exception))
         self.assertEqual(failure.exception.state, PairingState.ERROR_CONSOLE_CONNECTION)
         self.assertFalse(instance.is_connected)
@@ -1123,7 +1358,9 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
     async def test_perfect_run_and_gold_reach_the_original_score_ceiling(self):
         instance = game()
         instance.is_connected = instance.should_start_accelerometer = True
-        instance._moves = [{"name": "synthetic", "time": i * 100, "duration": 100, "goldMove": i == 6} for i in range(7)]
+        instance._moves = [
+            {"name": "synthetic", "time": i * 100, "duration": 100, "goldMove": i == 6} for i in range(7)
+        ]
         instance._classifiers = {"synthetic": object()}
         instance._max_raw = 14
         instance._song_start, instance._song_number = 1000, 7
@@ -1167,10 +1404,13 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
         with patch("joydance.games.jdnow.game.asyncio.sleep", side_effect=asyncio.CancelledError):
             with self.assertRaises(asyncio.CancelledError):
                 await instance.send_command()
-        self.assertEqual([json.loads(call.args[0]) for call in instance.ws.send.await_args_list], [
-            {"func": "navContinue", "song": "TestSong", "category": ""},
-            {"func": "songSelection"},
-        ])
+        self.assertEqual(
+            [json.loads(call.args[0]) for call in instance.ws.send.await_args_list],
+            [
+                {"func": "navContinue", "song": "TestSong", "category": ""},
+                {"func": "songSelection"},
+            ],
+        )
         await instance.on_message('{"func":"navRest","song":"TestSong","category":"","sender":"web"}')
         self.assertEqual(instance._phase, "browsing")
         self.assertTrue(await instance._navigate(Command.RIGHT))
@@ -1186,7 +1426,9 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
         with patch("joydance.games.jdnow.game.asyncio.sleep", side_effect=asyncio.CancelledError):
             with self.assertRaises(asyncio.CancelledError):
                 await instance.send_command()
-        self.assertIn(Command.VIDEO_RESTART, instance.controller.get_latest_command.call_args.kwargs["commands_to_check"])
+        self.assertIn(
+            Command.VIDEO_RESTART, instance.controller.get_latest_command.call_args.kwargs["commands_to_check"]
+        )
         instance.ws.send.assert_awaited_once()
         self.assertEqual(json.loads(instance.ws.send.await_args.args[0]), {"func": "selectSong", "song": "TestSong"})
         instance._start_loading = Mock()
@@ -1210,7 +1452,7 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
         instance.controller.get_latest_command.return_value = Command.ACCEPT
         task = asyncio.create_task(instance.send_command())
         try:
-            await asyncio.sleep(.04)
+            await asyncio.sleep(0.04)
         finally:
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
@@ -1225,7 +1467,7 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
             await instance.on_message(json.dumps({"func": "videoDelay", "delay": delay}))
             self.assertEqual(instance._song_start, 100000 + int(delay))
             self.assertTrue(instance.is_connected)
-        for delay in (True, "10", None, 2**31, -(2**31)-1):
+        for delay in (True, "10", None, 2**31, -(2**31) - 1):
             with self.assertRaises(ValueError):
                 await instance.on_message(json.dumps({"func": "videoDelay", "delay": delay}))
 
@@ -1235,8 +1477,9 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
         moves = [{"name": "move", "time": i * 1000, "duration": 100} for i in range(7)]
         instance._load_song = AsyncMock(return_value=(moves, {"move": object()}))
         instance.server_time = Mock(return_value=4250)
-        await instance._start_song({"songName": "TestSong", "songNr": 1, "songStart": 1000,
-                                    "videoDelay": -25, "scoreWhenLeftRoom": 4100})
+        await instance._start_song(
+            {"songName": "TestSong", "songNr": 1, "songStart": 1000, "videoDelay": -25, "scoreWhenLeftRoom": 4100}
+        )
         self.assertEqual(instance._move_index, 4)
         self.assertEqual(instance._score, 4100)
         self.assertEqual(instance._song_start, 975)
@@ -1266,8 +1509,10 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
         with patch("joydance.games.jdnow.scoring._score_before_periodicity", return_value=((1.0, 2.0, 1.0, 3), None)):
             await instance._score_pending()
         await instance._rumble_task
-        self.assertEqual([call.args[0] for call in instance.controller.handle_rumble_on_sound_index.await_args_list],
-                         [7, 1, 2, 3, 4, 5, 26, 40])
+        self.assertEqual(
+            [call.args[0] for call in instance.controller.handle_rumble_on_sound_index.await_args_list],
+            [7, 1, 2, 3, 4, 5, 26, 40],
+        )
         await instance._score_pending()
         self.assertEqual(instance.controller.handle_rumble_on_sound_index.await_count, 8)
         instance.controller.rumble_enabled = False
@@ -1277,9 +1522,16 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_superstar_and_megastar_feedback_only_fire_when_crossing_their_thresholds(self):
         for previous, gain, expected in (
-                (10998, 1, []), (10999, 1, [26]), (11000, 1, []),
-                (11998, 1, []), (11999, 1, [40]), (12000, 1, []),
-                (10999, 1001, [26, 40]), (11500, 500, [40]), (12100, 100, [])):
+            (10998, 1, []),
+            (10999, 1, [26]),
+            (11000, 1, []),
+            (11998, 1, []),
+            (11999, 1, [40]),
+            (12000, 1, []),
+            (10999, 1001, [26, 40]),
+            (11500, 500, [40]),
+            (12100, 100, []),
+        ):
             with self.subTest(previous=previous, gain=gain):
                 instance = game()
                 instance.is_connected = instance.should_start_accelerometer = True
@@ -1290,14 +1542,17 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
                 instance._max_raw = 13333 / gain
                 instance._motion = deque((t, 0, -1, 0) for t in range(0, 1106, 5))
                 instance.server_time = Mock(return_value=2000)
+
                 def score_window(classifier, samples, start, duration):
                     result = (1.0, 2.0, 1.0, 3) if start < 500 else (0.0, 0.1, 0.0, 0)
                     return result, None
+
                 with patch("joydance.games.jdnow.scoring._score_before_periodicity", side_effect=score_window):
                     await instance._score_pending()
                 self.assertEqual(instance._score, previous + gain)
-                self.assertEqual([call.args for call in instance._feedback.await_args_list],
-                                 [tuple(expected)] if expected else [])
+                self.assertEqual(
+                    [call.args for call in instance._feedback.await_args_list], [tuple(expected)] if expected else []
+                )
 
     async def test_failed_gold_has_no_rumble_and_motion_gaps_are_summarized(self):
         instance = game()
@@ -1325,10 +1580,12 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
         instance._motion = deque((t, 0, -1, 0) for t in range(0, 106, 5))
         instance.server_time = Mock(return_value=1000)
         started, finish = asyncio.Event(), asyncio.Event()
+
         async def score(*args):
             started.set()
             await finish.wait()
             return (1.0, 2.0, 1.0, 3), 0.4, 10
+
         with patch("joydance.games.jdnow.game.asyncio.to_thread", side_effect=score):
             task = asyncio.create_task(instance._score_pending())
             await started.wait()
@@ -1341,8 +1598,9 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
     def test_motion_window_matches_full_buffer_scan(self):
         instance = game()
         self.assertEqual(instance._motion_in_window(10, 20), [])
-        instance._motion.extend((timestamp, index, 0, 0)
-                                for index, timestamp in enumerate((0, 9, 10, 16, 20, 20, 21, 100)))
+        instance._motion.extend(
+            (timestamp, index, 0, 0) for index, timestamp in enumerate((0, 9, 10, 16, 20, 20, 21, 100))
+        )
         for earliest, latest in ((-10, -1), (0, 100), (10, 20), (20, 20), (22, 99), (101, 120)):
             with self.subTest(earliest=earliest, latest=latest):
                 expected = [sample for sample in instance._motion if earliest <= sample[0] <= latest]
@@ -1415,7 +1673,9 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
         instance._max_raw = 10
         instance._motion = deque((t, 0, -1, 0) for t in range(0, 106, 5))
         instance.server_time = Mock(return_value=1000)
-        with patch("joydance.games.jdnow.scoring._score_before_periodicity", return_value=((1.0, 2.0, 1.0, 3), None)) as scorer:
+        with patch(
+            "joydance.games.jdnow.scoring._score_before_periodicity", return_value=((1.0, 2.0, 1.0, 3), None)
+        ) as scorer:
             await asyncio.gather(instance._score_pending(), instance._score_pending())
         scorer.assert_called_once()
         messages = [json.loads(call.args[0])["func"] for call in instance.ws.send.await_args_list]
@@ -1433,15 +1693,17 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
         baseline.api.asset = AsyncMock(side_effect=download)
         expected_moves, expected_classifiers = await baseline._load_song("TestSong", 0)
         motion = [(t, math.sin(t / 100), -1, math.cos(t / 75)) for t in range(0, 960, 5)]
-        expected_score = score_adaptive_move(expected_classifiers["move"], motion, 0, 841, .5)
+        expected_score = score_adaptive_move(expected_classifiers["move"], motion, 0, 841, 0.5)
         assets = JDNowAssets()
         self.addAsyncCleanup(assets.close)
         instances = [game() for _ in range(6)]
         for instance in instances:
             instance._assets = assets
             instance.catalog = {"TestSong": song}
-        with patch.object(JDNowAPI, "asset", new=AsyncMock(side_effect=download)) as fetch, \
-                patch("joydance.games.jdnow.game.read_classifier", wraps=read_classifier) as parse:
+        with (
+            patch.object(JDNowAPI, "asset", new=AsyncMock(side_effect=download)) as fetch,
+            patch("joydance.games.jdnow.game.read_classifier", wraps=read_classifier) as parse,
+        ):
             results = await asyncio.gather(*(instance._load_song("TestSong", 0) for instance in instances))
             self.assertEqual(fetch.await_count, 2)
             parse.assert_called_once()
@@ -1453,7 +1715,7 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(actual_moves, expected_moves)
             self.assertEqual(classifiers, expected_classifiers)
             self.assertIs(classifiers["move"], results[0][1]["move"])
-            self.assertEqual(score_adaptive_move(classifiers["move"], motion, 0, 841, .5), expected_score)
+            self.assertEqual(score_adaptive_move(classifiers["move"], motion, 0, 841, 0.5), expected_score)
 
     async def test_public_move_schedules_accept_integer_gold_flags(self):
         instance = game()
@@ -1465,8 +1727,9 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(actual, moves)
             self.assertIn("move", classifiers)
         for flag in (2, "1", 1.0):
-            instance.api.asset = AsyncMock(return_value=json.dumps([
-                {"name": "move", "time": 0, "duration": 100, "goldMove": flag}]).encode())
+            instance.api.asset = AsyncMock(
+                return_value=json.dumps([{"name": "move", "time": 0, "duration": 100, "goldMove": flag}]).encode()
+            )
             with self.assertRaises(ValueError):
                 await instance._load_song("TestSong", 0)
 
@@ -1523,15 +1786,19 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
         instance._play_request = instance._load_task
         await instance._submit_ready_play_request()
         await instance.on_message('{"func":"virtualPayPerPlayPurchase","token":"current-token"}')
-        self.assertEqual(json.loads(instance.ws.send.await_args.args[0]), {"func": "songLaunch", "token": "current-token"})
+        self.assertEqual(
+            json.loads(instance.ws.send.await_args.args[0]), {"func": "songLaunch", "token": "current-token"}
+        )
 
     async def test_song_preload_reuses_running_and_successful_downloads(self):
         instance = game()
         ready = asyncio.Event()
         result = ([{"name": "move", "time": 0, "duration": 100}], {"move": object()})
+
         async def load(*args):
             await ready.wait()
             return result
+
         instance._load_song = AsyncMock(side_effect=load)
         instance._start_loading("TestSong", 0)
         first = instance._load_task
@@ -1550,11 +1817,13 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
                 instance.catalog = {"TestSong": {"name": "Test song", "coaches": 1}}
                 result = ([{"name": "move", "time": 0, "duration": 100}], {"move": object()})
                 started = asyncio.Event()
+
                 async def load(*args):
                     started.set()
                     if cancelled:
                         await asyncio.Event().wait()
                     raise GameConnectionError("Temporary song data failure.")
+
                 instance._load_song = AsyncMock(side_effect=load)
                 await instance.on_message('{"func":"songSelected","song":"TestSong"}')
                 first = instance._load_task
@@ -1574,8 +1843,10 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_superseded_song_downloads_are_cancelled_on_disconnect(self):
         instance = game()
+
         async def load(*args):
             await asyncio.Event().wait()
+
         instance._load_song = load
         instance._start_loading("first", 0)
         first = instance._load_task

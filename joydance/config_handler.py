@@ -16,7 +16,9 @@ from .logging_utils import private_log_value
 from .utils.network import is_private_ipv4, normalize_console_url
 
 
-PAIRING_RULES = json.loads((Path(__file__).resolve().parents[1] / "static" / "pairing_rules.json").read_text(encoding="utf-8"))
+PAIRING_RULES = json.loads(
+    (Path(__file__).resolve().parents[1] / "static" / "pairing_rules.json").read_text(encoding="utf-8")
+)
 JDNOW_PLAYER_ID = re.compile(r"[A-Za-z0-9_-]{16,128}")
 JDNOW_LINKED_OWNER = "@ubisoft"
 
@@ -80,7 +82,10 @@ class ConfigHandler:
             raise ValueError("Invalid connection identifier.")
         if data.get("console_url") is not None:
             url = normalize_console_url(data["console_url"])
-            if connection["pairing_method"] != PairingMethod.OLD or urlparse(url).hostname != connection["console_ip_addr"]:
+            if (
+                connection["pairing_method"] != PairingMethod.OLD
+                or urlparse(url).hostname != connection["console_ip_addr"]
+            ):
                 raise ValueError("Discovered address does not match the connection settings.")
             connection["console_url"] = url
         return connection
@@ -115,14 +120,20 @@ class ConfigHandler:
 
     def get_controller_settings(self, serial):
         settings = json.loads(self._parser.get("controllers", serial, fallback="{}"))
-        if (not isinstance(settings, dict) or settings.keys() - self.DEFAULT_CONTROLLER_SETTINGS.keys()
-                or any(type(value) is not bool for value in settings.values())):
+        if (
+            not isinstance(settings, dict)
+            or settings.keys() - self.DEFAULT_CONTROLLER_SETTINGS.keys()
+            or any(type(value) is not bool for value in settings.values())
+        ):
             raise ValueError("Invalid saved controller settings.")
         return {**self.DEFAULT_CONTROLLER_SETTINGS, **settings}
 
     def save_controller_settings(self, serial, settings):
-        if (not isinstance(settings, dict) or settings.keys() != self.DEFAULT_CONTROLLER_SETTINGS.keys()
-                or any(type(value) is not bool for value in settings.values())):
+        if (
+            not isinstance(settings, dict)
+            or settings.keys() != self.DEFAULT_CONTROLLER_SETTINGS.keys()
+            or any(type(value) is not bool for value in settings.values())
+        ):
             raise ValueError("Invalid controller settings.")
         previous = dict(self._parser["controllers"]) if "controllers" in self._parser else None
         self._parser["controllers"] = {**(previous or {}), serial: json.dumps(settings)}
@@ -140,10 +151,16 @@ class ConfigHandler:
             return {"active": None, "guests": {}}
         if isinstance(record, str):
             record = {"active": record, "guests": {record: ""}}
-        if (not isinstance(record, dict) or not isinstance(record.get("guests"), dict)
-                or not isinstance(record.get("active"), str) or record["active"] not in record["guests"]
-                or any(not JDNOW_PLAYER_ID.fullmatch(player_id) or not isinstance(name, str)
-                       for player_id, name in record["guests"].items())):
+        if (
+            not isinstance(record, dict)
+            or not isinstance(record.get("guests"), dict)
+            or not isinstance(record.get("active"), str)
+            or record["active"] not in record["guests"]
+            or any(
+                not JDNOW_PLAYER_ID.fullmatch(player_id) or not isinstance(name, str)
+                for player_id, name in record["guests"].items()
+            )
+        ):
             raise ValueError("Invalid saved Just Dance Now profile.")
         return record
 
@@ -165,8 +182,11 @@ class ConfigHandler:
             for player_id, name in self._jdnow_player_record(players, serial)["guests"].items():
                 if player_id not in guests:
                     # A stable picker key survives filtering and keeps the private ID on the server.
-                    guests[player_id] = {"key": sha256(player_id.encode("ascii")).hexdigest(),
-                                         "name": name, "controllers": []}
+                    guests[player_id] = {
+                        "key": sha256(player_id.encode("ascii")).hexdigest(),
+                        "name": name,
+                        "controllers": [],
+                    }
                 profile = guests[player_id]
                 profile["name"] = profile["name"] or name
                 if serial != JDNOW_LINKED_OWNER:
@@ -178,12 +198,19 @@ class ConfigHandler:
 
     def get_jdnow_guest_states(self, serials, in_use):
         players = self._read_jdnow_players()
-        guests = {player_id: profile for player_id, profile in self._jdnow_guest_pool(players).items()
-                  if player_id not in in_use}
+        guests = {
+            player_id: profile
+            for player_id, profile in self._jdnow_guest_pool(players).items()
+            if player_id not in in_use
+        }
         options = list(guests.values())
-        return {serial: {"jdnow_guests": options,
-                         "jdnow_guest": guests.get(self._jdnow_player_record(players, serial)["active"], {}).get("key")}
-                for serial in serials}
+        return {
+            serial: {
+                "jdnow_guests": options,
+                "jdnow_guest": guests.get(self._jdnow_player_record(players, serial)["active"], {}).get("key"),
+            }
+            for serial in serials
+        }
 
     def save_jdnow_linked_profile(self, player_id, name):
         self.save_jdnow_player_id(JDNOW_LINKED_OWNER, player_id, name)
@@ -336,7 +363,10 @@ class ConfigHandler:
             try:
                 os.makedirs(config_folder, exist_ok=True)
                 with tempfile.NamedTemporaryFile(
-                    mode="w", encoding="utf-8", dir=config_folder, delete_on_close=False,
+                    mode="w",
+                    encoding="utf-8",
+                    dir=config_folder,
+                    delete_on_close=False,
                 ) as fp:
                     self._parser.write(fp)
                     # Windows requires closing the file before replacing it.
@@ -359,8 +389,11 @@ def _pairing_code_rule(method):
 
 def is_valid_pairing_code(val: str, method=None) -> bool:
     rule = _pairing_code_rule(method)
-    return (isinstance(val, str) and rule["min_length"] <= len(val) <= rule["max_length"]
-            and re.fullmatch(rule["characters"] + "+", val) is not None)
+    return (
+        isinstance(val, str)
+        and rule["min_length"] <= len(val) <= rule["max_length"]
+        and re.fullmatch(rule["characters"] + "+", val) is not None
+    )
 
 
 def normalize_pairing_code(code, method):

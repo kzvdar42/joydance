@@ -1,4 +1,5 @@
 """Just Dance Now browser rooms with local Joy-Con motion scoring."""
+
 import asyncio
 from collections import deque
 import json
@@ -36,7 +37,11 @@ def read_move_schedule(data):
         raise ValueError("Invalid JDN move schedule")
     previous = -1
     for move in moves:
-        if not isinstance(move, dict) or not isinstance(move.get("name"), str) or not ASSET_NAME.fullmatch(move["name"]):
+        if (
+            not isinstance(move, dict)
+            or not isinstance(move.get("name"), str)
+            or not ASSET_NAME.fullmatch(move["name"])
+        ):
             raise ValueError("Invalid JDN move name")
         previous = integer(move["time"], previous, 3600000)
         integer(move["duration"], 1, 60000)
@@ -111,15 +116,22 @@ class JustDanceGameNow(JustDanceGameAbstract):
     def reserved_guest_id(self):
         # Pairing state remains active until the room socket has closed.
         state = self._state.get("state", PairingState.IDLE.value)
-        if (self.is_connected or self._state.get("connection_requested")
-                or PairingState.GETTING_TOKEN.value <= state <= PairingState.CONNECTED.value):
+        if (
+            self.is_connected
+            or self._state.get("connection_requested")
+            or PairingState.GETTING_TOKEN.value <= state <= PairingState.CONNECTED.value
+        ):
             return self._player_id
         return None
 
     @property
     def _can_browse_songs(self):
-        return (self.is_connected and self._is_main_player and self._phase == "browsing"
-                and not self.should_start_accelerometer)
+        return (
+            self.is_connected
+            and self._is_main_player
+            and self._phase == "browsing"
+            and not self.should_start_accelerometer
+        )
 
     @property
     def _navigation_busy(self):
@@ -134,9 +146,15 @@ class JustDanceGameNow(JustDanceGameAbstract):
         else:
             self.available_shortcuts = set()
         self._sync_controller_shortcuts()
-        await super().on_state_changed({**(EMPTY_SONG_SEARCH if not search_enabled else {}), **state,
-                                       "supports_song_search": True, "supports_player_rename": True,
-                                       "song_search_enabled": search_enabled})
+        await super().on_state_changed(
+            {
+                **(EMPTY_SONG_SEARCH if not search_enabled else {}),
+                **state,
+                "supports_song_search": True,
+                "supports_player_rename": True,
+                "song_search_enabled": search_enabled,
+            }
+        )
 
     async def search_songs(self, query):
         if isinstance(query, str) and not query.strip():
@@ -147,12 +165,18 @@ class JustDanceGameNow(JustDanceGameAbstract):
         if not isinstance(query, str) or len(query.strip()) > 100:
             raise ValueError("Enter a song title or artist (up to 100 characters).")
         query = query.strip().casefold()
-        matches = [song for song in self._song_order if query in
-                   f"{self.catalog[song].get('name', song)} {self.catalog[song].get('artist', '')}".casefold()]
-        results = [{"id": song, "name": self.catalog[song].get("name", song),
-                    "artist": self.catalog[song].get("artist", "")} for song in matches[:20]]
-        await self.on_state_changed({"song_search_results": results, "song_search_total": len(matches),
-                                     "song_search_feedback": None})
+        matches = [
+            song
+            for song in self._song_order
+            if query in f"{self.catalog[song].get('name', song)} {self.catalog[song].get('artist', '')}".casefold()
+        ]
+        results = [
+            {"id": song, "name": self.catalog[song].get("name", song), "artist": self.catalog[song].get("artist", "")}
+            for song in matches[:20]
+        ]
+        await self.on_state_changed(
+            {"song_search_results": results, "song_search_total": len(matches), "song_search_feedback": None}
+        )
 
     async def select_song(self, song):
         """Jump to a song in All Songs while staying in the browsing screen."""
@@ -168,7 +192,9 @@ class JustDanceGameNow(JustDanceGameAbstract):
         self._playlist_picker = False
         await self._send_navigation(song, "")
         name = self.catalog[song].get("name", song)
-        await self._show_action_feedback("song_search_feedback", {"text": f"Jumped to {name} in All Songs. Press A to select."})
+        await self._show_action_feedback(
+            "song_search_feedback", {"text": f"Jumped to {name} in All Songs. Press A to select."}
+        )
 
     async def rename_player(self, name):
         if not self.is_connected:
@@ -195,8 +221,11 @@ class JustDanceGameNow(JustDanceGameAbstract):
             logger.warning("%s: JDN rename room update failed (%s)", self.controller.serial, type(error).__name__)
         if not room_updated:
             warnings.append("Reconnect to update the Dance Room.")
-        feedback = ({"text": " ".join(["Player name saved.", *warnings]), "error": True}
-                    if warnings else {"text": "Player name updated."})
+        feedback = (
+            {"text": " ".join(["Player name saved.", *warnings]), "error": True}
+            if warnings
+            else {"text": "Player name updated."}
+        )
         await self._show_action_feedback("player_rename_feedback", feedback, player_name=name)
 
     async def _show_action_feedback(self, field, feedback, **state):
@@ -214,14 +243,17 @@ class JustDanceGameNow(JustDanceGameAbstract):
 
     async def _update_player_color(self, color):
         if isinstance(color, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", color):
-            color = [int(color[i:i + 2], 16) for i in (1, 3, 5)] + [255]
+            color = [int(color[i : i + 2], 16) for i in (1, 3, 5)] + [255]
         elif isinstance(color, str) and len(color) <= 64:
             try:
                 color = json.loads(color)
             except ValueError:
                 return
-        if (isinstance(color, list) and len(color) == 4
-                and all(type(value) is int and 0 <= value <= 255 for value in color)):
+        if (
+            isinstance(color, list)
+            and len(color) == 4
+            and all(type(value) is int and 0 <= value <= 255 for value in color)
+        ):
             await self.on_state_changed({"player_color": color[:3] + [color[3] / 255]})
 
     async def pair(self):
@@ -248,11 +280,18 @@ class JustDanceGameNow(JustDanceGameAbstract):
                     await self.run_connection_tasks()
                 finally:
                     await connection.close()
-        except (KeyError, TypeError, ValueError, RecursionError):
-            logger.debug("%s: JDN validation failed phase=%s song=%s move=%s",
-                         self.controller.serial, self._phase, self._current_song, self._move_index, exc_info=True)
-            await self._handle_connection_error(GameConnectionError(
-                "Unexpected Just Dance Now service response.", should_reconnect=False))
+        except KeyError, TypeError, ValueError, RecursionError:
+            logger.debug(
+                "%s: JDN validation failed phase=%s song=%s move=%s",
+                self.controller.serial,
+                self._phase,
+                self._current_song,
+                self._move_index,
+                exc_info=True,
+            )
+            await self._handle_connection_error(
+                GameConnectionError("Unexpected Just Dance Now service response.", should_reconnect=False)
+            )
         except Exception as error:
             await self._handle_connection_error(error)
 
@@ -264,22 +303,36 @@ class JustDanceGameNow(JustDanceGameAbstract):
         uvs = {song for entry in categories if entry.get("trackingId") == "UVS" for song in entry["songs"]}
         lge = {song for entry in categories if entry.get("trackingId") == "LGE" for song in entry["songs"]}
         hidden = set() if self.api.profile.get("isUVSPlayer") else uvs | lge
+
         def title(song):
             name = self.catalog[song].get("name", song)
             name = name if isinstance(name, str) else song
             return name.lower(), name
+
         self._song_order = sorted((song for song in self.catalog if song not in hidden), key=title)
         # The web player preserves playlist order and removes UVS tracks from regular playlists.
         self._playlists = {
-            entry["id"]: list(dict.fromkeys(song for song in entry["songs"] if song in self.catalog and song not in uvs))
-            for entry in categories if entry.get("trackingId") not in {"UVS", "LGE"}
+            entry["id"]: list(
+                dict.fromkeys(song for song in entry["songs"] if song in self.catalog and song not in uvs)
+            )
+            for entry in categories
+            if entry.get("trackingId") not in {"UVS", "LGE"}
         }
         if self.api.profile.get("isUVSPlayer"):
-            self._playlists.update({entry["id"]: [song for song in entry["songs"] if song in self.catalog]
-                                    for entry in categories if entry.get("trackingId") == "UVS"})
-        self._playlist_order = [entry["id"] for entry in categories if entry["id"] in self._playlists
-            and entry.get("trackingId") != "FTUE" and not any(entry.get(flag) for flag in
-                ("isShowOnlyForTvos", "isHiddenForAll", "isSongPack"))]
+            self._playlists.update(
+                {
+                    entry["id"]: [song for song in entry["songs"] if song in self.catalog]
+                    for entry in categories
+                    if entry.get("trackingId") == "UVS"
+                }
+            )
+        self._playlist_order = [
+            entry["id"]
+            for entry in categories
+            if entry["id"] in self._playlists
+            and entry.get("trackingId") != "FTUE"
+            and not any(entry.get(flag) for flag in ("isShowOnlyForTvos", "isHiddenForAll", "isSongPack"))
+        ]
         self._set_favorites(self.api.profile.get("favorites", []))
 
     def _set_favorites(self, songs):
@@ -322,7 +375,9 @@ class JustDanceGameNow(JustDanceGameAbstract):
         if category == self._category:
             return False
         await self._send_navigation(None, category)
-        logger.debug("%s: JDN playlist category=%s position=%s/%s", self.controller.serial, category, index + 1, len(playlists))
+        logger.debug(
+            "%s: JDN playlist category=%s position=%s/%s", self.controller.serial, category, index + 1, len(playlists)
+        )
         return True
 
     async def _navigate(self, direction):
@@ -348,8 +403,14 @@ class JustDanceGameNow(JustDanceGameAbstract):
             self._tab = "songlist"
             await self._send_tab("songlist")
         await self._send_navigation(song, self._category)
-        logger.debug("%s: JDN navigation song=%s category=%s position=%s/%s",
-                     self.controller.serial, song, self._category, index + 1, len(songs))
+        logger.debug(
+            "%s: JDN navigation song=%s category=%s position=%s/%s",
+            self.controller.serial,
+            song,
+            self._category,
+            index + 1,
+            len(songs),
+        )
         return True
 
     async def send_message(self, name, data=None):
@@ -385,12 +446,17 @@ class JustDanceGameNow(JustDanceGameAbstract):
                 self._server_anchor += latency / 2
             if not self._join_sent:
                 self._join_sent = True
-                await self.send_message("joinRoom", {"roomID": int(self.pairing_code), "dancercardID": self.api.profile["publicID"]})
+                await self.send_message(
+                    "joinRoom", {"roomID": int(self.pairing_code), "dancercardID": self.api.profile["publicID"]}
+                )
         elif name in {"joinRoom", "roomController"} and message.get("error"):
             status = re.search(r"\b([45][0-9]{2})\b", str(message["error"]))
             details = f" (server error {status[1]})" if status else ""
-            raise GameConnectionError(f"JDN rejected the Dance Room join{details}. Check the room number and try again.",
-                                      PairingState.ERROR_CONSOLE_CONNECTION, should_reconnect=False)
+            raise GameConnectionError(
+                f"JDN rejected the Dance Room join{details}. Check the room number and try again.",
+                PairingState.ERROR_CONSOLE_CONNECTION,
+                should_reconnect=False,
+            )
         elif name == "playerJoined":
             self.is_connected = True
             self._handshake_deadline = None
@@ -403,9 +469,16 @@ class JustDanceGameNow(JustDanceGameAbstract):
             self.controller.get_latest_command(commands_to_check=set())
             await self._stop_connecting_led()
             await self.controller.set_player_led(player, flash=True)
-            await self.on_state_changed({"state": PairingState.CONNECTED.value, "error_details": None,
-                "player_name": self.api.profile.get("pName", "JoyDance"), "player_id": player,
-                "is_main_player": self._is_main_player, "player_rename_feedback": None})
+            await self.on_state_changed(
+                {
+                    "state": PairingState.CONNECTED.value,
+                    "error_details": None,
+                    "player_name": self.api.profile.get("pName", "JoyDance"),
+                    "player_id": player,
+                    "is_main_player": self._is_main_player,
+                    "player_rename_feedback": None,
+                }
+            )
             await self._feedback(61)
         elif name == "racetrackColorUpdated":
             await self._update_player_color(message.get("colorHexa", message.get("color")))
@@ -466,7 +539,9 @@ class JustDanceGameNow(JustDanceGameAbstract):
             if play_request is not None and self._phase == "coach" and self._is_main_player:
                 token = message.get("token")
                 if message.get("error") or not isinstance(token, str) or not 1 <= len(token) <= 8192:
-                    await self.on_state_changed({"additional_message": "JDN could not start this song. Check your coins or VIP access."})
+                    await self.on_state_changed(
+                        {"additional_message": "JDN could not start this song. Check your coins or VIP access."}
+                    )
                 else:
                     self._phase = "launching"
                     await self.on_state_changed({"additional_message": None})
@@ -497,13 +572,16 @@ class JustDanceGameNow(JustDanceGameAbstract):
         song = self.catalog[song_id]
         if not ASSET_NAME.fullmatch(song_id):
             raise ValueError("Invalid song identifier")
+
         async def asset(path, parse):
             if self._assets is not None:
                 return await self._assets.get(song, path, parse)
             return parse(await self.api.asset(song, path))
+
         moves = await asset(f"moves/{song_id}_moves{coach}.json", read_move_schedule)
         names = {move["name"] for move in moves}
         slots = asyncio.Semaphore(6)
+
         async def load(name):
             async with slots:
                 try:
@@ -511,6 +589,7 @@ class JustDanceGameNow(JustDanceGameAbstract):
                 except ValueError as error:
                     logger.warning("%s: JDN classifier=%s rejected: %s", self.controller.serial, name, error)
                     raise
+
         async with asyncio.TaskGroup() as tasks:
             pending = [tasks.create_task(load(name)) for name in sorted(names)]
         return moves, dict(task.result() for task in pending)
@@ -533,7 +612,9 @@ class JustDanceGameNow(JustDanceGameAbstract):
 
     def _loaded(self, task):
         if not task.cancelled() and task.exception():
-            logger.warning("%s: JDN song preparation failed (%s)", self.controller.serial, type(task.exception()).__name__)
+            logger.warning(
+                "%s: JDN song preparation failed (%s)", self.controller.serial, type(task.exception()).__name__
+            )
 
     async def _start_song(self, message):
         self._stop_scoring()
@@ -557,7 +638,9 @@ class JustDanceGameNow(JustDanceGameAbstract):
         try:
             moves, classifiers = await self._load_task
         except Exception as error:
-            raise GameConnectionError("Could not prepare JDN song classifiers. Check the debug log.", should_reconnect=False) from error
+            raise GameConnectionError(
+                "Could not prepare JDN song classifiers. Check the debug log.", should_reconnect=False
+            ) from error
         if generation != self._generation:
             return
         self._moves, self._classifiers = moves, classifiers
@@ -571,9 +654,19 @@ class JustDanceGameNow(JustDanceGameAbstract):
                 break
             self._move_index += 1
         self._phase = "dancing"
-        logger.debug("%s: JDN scoring song=%s coach=%s song_nr=%s moves=%s gold=%s start=%s skipped_elapsed=%s restored_score=%s enabled=%s",
-                     self.controller.serial, self._current_song, self._coach, self._song_number, len(moves), gold_count,
-                     self._song_start, self._move_index, self._score, self.should_start_accelerometer)
+        logger.debug(
+            "%s: JDN scoring song=%s coach=%s song_nr=%s moves=%s gold=%s start=%s skipped_elapsed=%s restored_score=%s enabled=%s",
+            self.controller.serial,
+            self._current_song,
+            self._coach,
+            self._song_number,
+            len(moves),
+            gold_count,
+            self._song_start,
+            self._move_index,
+            self._score,
+            self.should_start_accelerometer,
+        )
         if self.should_start_accelerometer and self._move_index == 0:
             await self._feedback(51)
         await self.on_state_changed({"additional_message": None})
@@ -619,8 +712,11 @@ class JustDanceGameNow(JustDanceGameAbstract):
             now = self.server_time()
             if now <= deadline:
                 return
-            if (not flush and now <= deadline + MOTION_EDGE_TOLERANCE_MS
-                    and (not self._motion or self._motion[-1][0] <= deadline)):
+            if (
+                not flush
+                and now <= deadline + MOTION_EDGE_TOLERANCE_MS
+                and (not self._motion or self._motion[-1][0] <= deadline)
+            ):
                 return
             samples = self._motion_in_window(start - padding, end + padding)
             args = self._classifiers[move["name"]], samples, start, move["duration"], self._score_pointer
@@ -636,8 +732,12 @@ class JustDanceGameNow(JustDanceGameAbstract):
             if result is None:
                 self._missing_motion_count += 1
                 if self._missing_motion_count == 1:
-                    logger.warning("%s: JDN missing motion move=%s samples=%s; further gaps summarized at scoring completion",
-                                   self.controller.serial, self._move_index, len(samples))
+                    logger.warning(
+                        "%s: JDN missing motion move=%s samples=%s; further gaps summarized at scoring completion",
+                        self.controller.serial,
+                        self._move_index,
+                        len(samples),
+                    )
                 self._move_index += 1
                 continue
             self._score_pointer = pointer
@@ -650,31 +750,66 @@ class JustDanceGameNow(JustDanceGameAbstract):
             self._total_raw = float32(self._total_raw + raw)
             previous_score = self._score
             previous_stars = min(5, previous_score // 2000)
-            self._score = min(13333, self._score_offset + max(0, round(float32(float32(self._total_raw / self._max_raw) * 13333))))
-            await self.send_message("playerScoredPhone", {"totalScore": self._score, "moveNr": self._move_index,
-                "rating": RATINGS[rating], "songNr": self._song_number, "isDeviceAsController": self._device_as_controller})
+            self._score = min(
+                13333, self._score_offset + max(0, round(float32(float32(self._total_raw / self._max_raw) * 13333)))
+            )
+            await self.send_message(
+                "playerScoredPhone",
+                {
+                    "totalScore": self._score,
+                    "moveNr": self._move_index,
+                    "rating": RATINGS[rating],
+                    "songNr": self._song_number,
+                    "isDeviceAsController": self._device_as_controller,
+                },
+            )
             if generation != self._generation:
                 return
             stars = min(5, self._score // 2000)
             feedback = ([7] if rating == 4 else []) + list(range(previous_stars + 1, stars + 1))
-            feedback += [effect for threshold, effect in ((11000, 26), (12000, 40))
-                         if previous_score < threshold <= self._score]
+            feedback += [
+                effect for threshold, effect in ((11000, 26), (12000, 40)) if previous_score < threshold <= self._score
+            ]
             if feedback:
-                logger.debug("%s: JDN gameplay feedback gold=%s stars=%s effects=%s total=%s rumble_enabled=%s",
-                             self.controller.serial, rating == 4, stars, feedback, self._score, self.controller.rumble_enabled)
+                logger.debug(
+                    "%s: JDN gameplay feedback gold=%s stars=%s effects=%s total=%s rumble_enabled=%s",
+                    self.controller.serial,
+                    rating == 4,
+                    stars,
+                    feedback,
+                    self._score,
+                    self.controller.rumble_enabled,
+                )
                 await self._feedback(*feedback)
             if logger.isEnabledFor(logging.DEBUG):
                 minimum = tuple(round(min(s[i] for s in samples), 4) for i in (1, 2, 3))
                 maximum = tuple(round(max(s[i] for s in samples), 4) for i in (1, 2, 3))
-                logger.debug("%s: JDN move=%s name=%s samples=%s accel_min=%s accel_max=%s raw=%.4f "
-                             "energy=%.4f factor=%.4f rating=%s total=%s timing_offset_ms=%.1f timing_pointer=%.3f",
-                             self.controller.serial, self._move_index, move["name"], len(samples), minimum, maximum,
-                             raw, energy, factor, RATINGS[rating], self._score, offset, pointer)
+                logger.debug(
+                    "%s: JDN move=%s name=%s samples=%s accel_min=%s accel_max=%s raw=%.4f "
+                    "energy=%.4f factor=%.4f rating=%s total=%s timing_offset_ms=%.1f timing_pointer=%.3f",
+                    self.controller.serial,
+                    self._move_index,
+                    move["name"],
+                    len(samples),
+                    minimum,
+                    maximum,
+                    raw,
+                    energy,
+                    factor,
+                    RATINGS[rating],
+                    self._score,
+                    offset,
+                    pointer,
+                )
             self._move_index += 1
         if self.should_start_accelerometer and self._moves and self._move_index == len(self._moves):
             # App 9.9.0 only sends playerScoredPhone; playerEndScore has no active callers.
-            logger.debug("%s: JDN scoring complete total=%s missing_motion=%s; enabling results controls",
-                         self.controller.serial, self._score, self._missing_motion_count)
+            logger.debug(
+                "%s: JDN scoring complete total=%s missing_motion=%s; enabling results controls",
+                self.controller.serial,
+                self._score,
+                self._missing_motion_count,
+            )
             # Browser rooms can return to results without sending songEnd to the controller.
             await self._finish_song()
 
@@ -716,20 +851,31 @@ class JustDanceGameNow(JustDanceGameAbstract):
     async def _feedback(self, *sound_indices):
         if sound_indices and self.controller.rumble_enabled:
             await self._stop_rumble()
+
             async def play():
                 for sound_index in sound_indices:
                     await self._play_rumble(sound_index)
+
             self._rumble_task = asyncio.create_task(play())
 
     async def send_command(self):
         next_joystick_repeat_time = 0.0
         last_joystick_command = None
         stick_warned_at_edge = False
-        allowed = DIRECTIONS | {Command.ACCEPT, Command.BACK, Command.GOTO_SONGSTAB,
-                                Command.GOTO_PLAYLISTSTAB, Command.VIDEO_RESTART}
+        allowed = DIRECTIONS | {
+            Command.ACCEPT,
+            Command.BACK,
+            Command.GOTO_SONGSTAB,
+            Command.GOTO_PLAYLISTSTAB,
+            Command.VIDEO_RESTART,
+        }
         while True:
             command = self.controller.get_latest_command(commands_to_check=allowed)
-            joystick = self.controller.get_joystick_command() if self.is_connected and not self.should_start_accelerometer else None
+            joystick = (
+                self.controller.get_joystick_command()
+                if self.is_connected and not self.should_start_accelerometer
+                else None
+            )
             if joystick != last_joystick_command:
                 next_joystick_repeat_time = 0.0
                 stick_warned_at_edge = False
@@ -738,8 +884,12 @@ class JustDanceGameNow(JustDanceGameAbstract):
             if from_stick:
                 command = joystick
                 next_joystick_repeat_time = time.monotonic() + FRAME_DURATION * 15
-            if (self.is_connected and command is not None and not self.should_start_accelerometer
-                    and self._phase in {"browsing", "coach", "results"}):
+            if (
+                self.is_connected
+                and command is not None
+                and not self.should_start_accelerometer
+                and self._phase in {"browsing", "coach", "results"}
+            ):
                 if self._phase == "coach" and command in {Command.LEFT, Command.RIGHT}:
                     coaches = integer(self.catalog[self._current_song]["coaches"], 1, 4)
                     self._coach = (self._coach + (1 if command == Command.RIGHT else -1)) % coaches
@@ -749,7 +899,9 @@ class JustDanceGameNow(JustDanceGameAbstract):
                     if self._phase == "results":
                         if command == Command.ACCEPT:
                             # The recap sends the song position before asking the screen to leave results.
-                            await self.send_message("navContinue", {"song": self._current_song, "category": self._category})
+                            await self.send_message(
+                                "navContinue", {"song": self._current_song, "category": self._category}
+                            )
                             await self.send_message("songSelection")
                         elif command == Command.VIDEO_RESTART and self._current_song:
                             await self.send_message("selectSong", {"song": self._current_song})
@@ -765,8 +917,11 @@ class JustDanceGameNow(JustDanceGameAbstract):
                     elif command == Command.ACCEPT and self._phase == "coach" and not self._purchase_pending:
                         self._start_loading(self._current_song, self._coach)
                         self._play_request = self._load_task
-                    elif (command == Command.ACCEPT and self._phase == "browsing"
-                          and (self._playlist_picker or (self._category and not self._current_song))):
+                    elif (
+                        command == Command.ACCEPT
+                        and self._phase == "browsing"
+                        and (self._playlist_picker or (self._category and not self._current_song))
+                    ):
                         if self._playlists.get(self._category):
                             self._playlist_picker = False
                             await self._navigate(Command.RIGHT)
@@ -790,8 +945,13 @@ class JustDanceGameNow(JustDanceGameAbstract):
         # Keep at most one purchase on the wire because the reply has no request ID.
         if load is None or not load.done() or self._purchase_pending:
             return
-        if (not self.is_connected or not self._is_main_player or self._phase != "coach"
-                or load is not self._load_task or load.cancelled()):
+        if (
+            not self.is_connected
+            or not self._is_main_player
+            or self._phase != "coach"
+            or load is not self._load_task
+            or load.cancelled()
+        ):
             self._play_request = None
         elif load.exception() is not None:
             self._play_request = None

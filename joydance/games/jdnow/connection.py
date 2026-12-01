@@ -1,4 +1,5 @@
 """JDN TCP framing, exposed through JoyDance's connection lifecycle."""
+
 import asyncio
 import re
 import zlib
@@ -92,5 +93,5 @@ class JDNowConnection:
         try:
             async with asyncio.timeout(3):
                 await self.writer.wait_closed()
-        except (OSError, TimeoutError):
+        except OSError, TimeoutError:
             pass

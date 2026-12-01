@@ -1,6 +1,5 @@
 """HTTP pairing for the V2 phone protocol."""
 
-import json
 from urllib.parse import urlparse
 
 import aiohttp
@@ -20,7 +19,9 @@ async def get_access_token():
         "Content-Type": "application/json",
     }
 
-    async with aiohttp.ClientSession(headers=headers, timeout=aiohttp.ClientTimeout(total=JD_SERVICE_TIMEOUT)) as session:
+    async with aiohttp.ClientSession(
+        headers=headers, timeout=aiohttp.ClientTimeout(total=JD_SERVICE_TIMEOUT)
+    ) as session:
         async with session.post(
             "https://public-ubiservices.ubi.com/v1/profiles/sessions",
             json={},
@@ -33,8 +34,14 @@ async def get_access_token():
                     should_reconnect=resp.status >= 500 or resp.status in {408, 429},
                 )
             json_body = await resp.json()
-            if not isinstance(json_body, dict) or not isinstance(json_body.get("ticket"), str) or not json_body["ticket"]:
-                raise GameConnectionError("Invalid authentication response from the pairing service.", PairingState.ERROR_CONNECTION)
+            if (
+                not isinstance(json_body, dict)
+                or not isinstance(json_body.get("ticket"), str)
+                or not json_body["ticket"]
+            ):
+                raise GameConnectionError(
+                    "Invalid authentication response from the pairing service.", PairingState.ERROR_CONNECTION
+                )
             return json_body["ticket"]
 
 
@@ -43,12 +50,16 @@ async def resolve_pairing_code(*, pairing_method, pairing_code, headers):
         json_body = await jdmo_pairing.request_pairing("pairing-info", headers=headers, pairing_code=pairing_code)
     else:
         url = "https://prod.just-dance.com/sessions/v1/pairing-info"
-        async with aiohttp.ClientSession(headers=headers, timeout=aiohttp.ClientTimeout(total=JD_SERVICE_TIMEOUT)) as session:
+        async with aiohttp.ClientSession(
+            headers=headers, timeout=aiohttp.ClientTimeout(total=JD_SERVICE_TIMEOUT)
+        ) as session:
             async with session.get(url, params={"code": pairing_code}, ssl=False) as resp:
                 if resp.status != 200:
                     invalid_code = resp.status in {400, 404, 410}
                     raise GameConnectionError(
-                        "Invalid or expired pairing code." if invalid_code else f"Pairing service rejected the request (HTTP {resp.status}).",
+                        "Invalid or expired pairing code."
+                        if invalid_code
+                        else f"Pairing service rejected the request (HTTP {resp.status}).",
                         PairingState.ERROR_INVALID_PAIRING_CODE if invalid_code else PairingState.ERROR_CONNECTION,
                         should_reconnect=resp.status >= 500 or resp.status in {408, 429},
                     )
@@ -57,11 +68,19 @@ async def resolve_pairing_code(*, pairing_method, pairing_code, headers):
         raise GameConnectionError("Invalid console address from the pairing service.", PairingState.ERROR_CONNECTION)
     try:
         uri = urlparse(json_body["pairingUrl"])
-        if uri.scheme not in {"http", "https", "ws", "wss"} or not uri.hostname or uri.username or uri.password or uri.fragment:
+        if (
+            uri.scheme not in {"http", "https", "ws", "wss"}
+            or not uri.hostname
+            or uri.username
+            or uri.password
+            or uri.fragment
+        ):
             raise ValueError("Invalid pairing URL")
         uri.port  # Validate the port before passing the address to websockets.
     except ValueError as error:
-        raise GameConnectionError("Invalid console address from the pairing service.", PairingState.ERROR_CONNECTION) from error
+        raise GameConnectionError(
+            "Invalid console address from the pairing service.", PairingState.ERROR_CONNECTION
+        ) from error
     path = uri.path.rstrip("/")
     if not path.endswith("/smartphone"):
         path += "/smartphone"
@@ -80,12 +99,17 @@ async def send_initiate_punch_pairing(*, pairing_method, pairing_code, headers, 
 
     if pairing_method == PairingMethod.JDMO:
         await jdmo_pairing.request_pairing(
-            "initiate-punch-pairing", headers=headers, pairing_code=pairing_code, payload=json_payload,
+            "initiate-punch-pairing",
+            headers=headers,
+            pairing_code=pairing_code,
+            payload=json_payload,
         )
         return
 
     try:
-        async with aiohttp.ClientSession(headers=headers, timeout=aiohttp.ClientTimeout(total=JD_SERVICE_TIMEOUT)) as session:
+        async with aiohttp.ClientSession(
+            headers=headers, timeout=aiohttp.ClientTimeout(total=JD_SERVICE_TIMEOUT)
+        ) as session:
             async with session.post(url, json=json_payload, ssl=False) as resp:
                 body = await resp.text()
                 if resp.status != 200 or body.strip() != "OK":

@@ -63,7 +63,8 @@ PC_CONNECTION_CHECK_INTERVAL = 0.25
 
 async def update_controllers_info(app: web.Application):
     await update_controllers_list(
-        app[app_keys.CONTROLLERS], get_controller_settings=app[app_keys.CONFIG_HANDLER].get_controller_settings,
+        app[app_keys.CONTROLLERS],
+        get_controller_settings=app[app_keys.CONFIG_HANDLER].get_controller_settings,
     )
     controllers_info = []
     for controller in tuple(app[app_keys.CONTROLLERS].values()):
@@ -83,8 +84,11 @@ async def update_controllers_info(app: web.Application):
             logger.error("Error initializing %s %s: %s", type(controller).__name__, controller.serial, e, exc_info=True)
             continue
 
-    current = [(controller, info) for controller, info in controllers_info
-               if app[app_keys.CONTROLLERS].get(controller.serial) is controller]
+    current = [
+        (controller, info)
+        for controller, info in controllers_info
+        if app[app_keys.CONTROLLERS].get(controller.serial) is controller
+    ]
     guest_states = jdnow_web.guest_states(app, [info["serial"] for _, info in current])
     for controller, info in current:
         serial = info["serial"]
@@ -110,13 +114,20 @@ async def connect_controller(app: web.Application, ws, data) -> None:
             state = update_dict.get("state")
             if is_jdnow:
                 if scoring_workers is not None and state == PairingState.CONNECTED.value:
-                    scoring_workers.prepare(sum(game.is_connected for game in app[app_keys.GAME_CONNECTIONS].values()
-                                                if isinstance(game, JustDanceGameNow)))
+                    scoring_workers.prepare(
+                        sum(
+                            game.is_connected
+                            for game in app[app_keys.GAME_CONNECTIONS].values()
+                            if isinstance(game, JustDanceGameNow)
+                        )
+                    )
                 await jdnow_web.broadcast_guest_changes(app, ws_broadcast_response, excluding=serial)
             if app[app_keys.GAME_CONNECTIONS].get(serial) is not game_connection:
                 return
             await ws_broadcast_response(app, WsCommand.UPDATE_CONTROLLER_STATE, app[app_keys.CONTROLLERS_INFO][serial])
-            if state is not None and (state == PairingState.DISCONNECTED.value or state >= PairingState.ERROR_CONTROLLER.value):
+            if state is not None and (
+                state == PairingState.DISCONNECTED.value or state >= PairingState.ERROR_CONTROLLER.value
+            ):
                 await ws_broadcast_response(app, WsCommand.HIDE_SEARCH, {"serial": serial})
         except Exception as e:
             logger.error("Error in on_joydance_state_changed: %s", e, exc_info=True)
@@ -125,11 +136,17 @@ async def connect_controller(app: web.Application, ws, data) -> None:
         try:
             __class = message.get("__class")
             if __class == "JD_OpenPhoneKeyboard_ConsoleCommandData":
-                await ws_broadcast_response(app, WsCommand.SHOW_SEARCH, {
-                    "serial": serial, "isPassword": bool(message.get("isPassword")),
-                })
+                await ws_broadcast_response(
+                    app,
+                    WsCommand.SHOW_SEARCH,
+                    {
+                        "serial": serial,
+                        "isPassword": bool(message.get("isPassword")),
+                    },
+                )
             elif __class in {"JD_CancelKeyboard_ConsoleCommandData", "JD_ClosePopup_ConsoleCommandData"} or (
-                __class == "JD_PhoneUiSetupData" and message.get("isPopup")
+                __class == "JD_PhoneUiSetupData"
+                and message.get("isPopup")
                 and isinstance(message.get("setupData"), dict)
             ):
                 await ws_broadcast_response(app, WsCommand.HIDE_SEARCH, {"serial": serial})
@@ -202,12 +219,18 @@ async def connect_controller(app: web.Application, ws, data) -> None:
                 config["console_ip_addr"] = console_ip_addr
                 config_handler.data = config
 
-                app[app_keys.CONTROLLERS_INFO].setdefault(serial, {}).update({
-                    "pairing_code": pairing_code if uses_pairing_code else "",
-                    "supports_song_search": False, "supports_player_rename": False,
-                    "song_search_enabled": False, **EMPTY_SONG_SEARCH,
-                    "player_color": None, "additional_message": None, "player_rename_feedback": None,
-                })
+                app[app_keys.CONTROLLERS_INFO].setdefault(serial, {}).update(
+                    {
+                        "pairing_code": pairing_code if uses_pairing_code else "",
+                        "supports_song_search": False,
+                        "supports_player_rename": False,
+                        "song_search_enabled": False,
+                        **EMPTY_SONG_SEARCH,
+                        "player_color": None,
+                        "additional_message": None,
+                        "player_rename_feedback": None,
+                    }
+                )
                 app[app_keys.GAME_CONNECTIONS][serial] = game_connection
 
                 logger.debug("%s: connect_controller - starting pair() task", serial)
@@ -242,8 +265,9 @@ async def remove_controller(app: web.Application, serial, *, expired_controller=
         return
     async with app[app_keys.CONNECTION_LOCKS][serial]:
         controller = app[app_keys.CONTROLLERS].get(serial)
-        if controller is None or (expired_controller is not None
-                                  and (controller is not expired_controller or controller.is_connected())):
+        if controller is None or (
+            expired_controller is not None and (controller is not expired_controller or controller.is_connected())
+        ):
             return
         controller.close()
         game = app[app_keys.GAME_CONNECTIONS].pop(serial, None)
@@ -291,8 +315,9 @@ async def monitor_controller_connections(app: web.Application):
                 # A list refresh updates its own browser before this watcher can notify the others.
                 if info is not None and (controller in retry_deadlines) != reconnecting:
                     info["pc_reconnecting"] = reconnecting
-                    await ws_broadcast_response(app, WsCommand.UPDATE_CONTROLLER_STATE,
-                                                {"serial": serial, "pc_reconnecting": reconnecting})
+                    await ws_broadcast_response(
+                        app, WsCommand.UPDATE_CONTROLLER_STATE, {"serial": serial, "pc_reconnecting": reconnecting}
+                    )
             retry_deadlines = retrying
     finally:
         for task in removals.values():
@@ -371,13 +396,9 @@ async def check_for_updates():
 
     # Firstly check releases page, then page with tags
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=3)) as session:
-        if await get_latest_tag_from_api_and_compare(
-            "https://api.github.com/repos/kzvdar42/joydance/releases/latest"
-        ):
+        if await get_latest_tag_from_api_and_compare("https://api.github.com/repos/kzvdar42/joydance/releases/latest"):
             return
-        if not await get_latest_tag_from_api_and_compare(
-            "https://api.github.com/repos/kzvdar42/joydance/tags"
-        ):
+        if not await get_latest_tag_from_api_and_compare("https://api.github.com/repos/kzvdar42/joydance/tags"):
             print(
                 "Error: Unable to fetch the latest release information. Please check the repository URL or your internet connection."
             )
@@ -420,9 +441,12 @@ async def discovery_handler(request: web.Request):
         return web.json_response({"consoles": consoles})
     except OSError:
         logger.debug("Local console discovery unavailable", exc_info=True)
-        return web.json_response({
-            "error": "Could not scan the network. Close other controller apps using port 7000 and try again.",
-        }, status=503)
+        return web.json_response(
+            {
+                "error": "Could not scan the network. Close other controller apps using port 7000 and try again.",
+            },
+            status=503,
+        )
 
 
 async def connections_handler(request: web.Request):
@@ -564,7 +588,9 @@ async def websocket_handler(request: web.Request):
                         await disconnect_controller(request.app, ws, data)
                         await ws_send_response(ws, cmd, {})
                     elif cmd == WsCommand.REMOVE_CONTROLLER:
-                        await remove_controller(request.app, data.get("controller_serial") if isinstance(data, dict) else None)
+                        await remove_controller(
+                            request.app, data.get("controller_serial") if isinstance(data, dict) else None
+                        )
                     elif cmd == WsCommand.TOGGLE_RUMBLE:
                         await toggle_rumble(request.app, ws, data)
                     elif cmd == WsCommand.SAVE_CONTROLLER_SETTINGS:
@@ -629,7 +655,7 @@ def asyncio_exception_handler(loop, context):
         logger.error(
             "Uncaught exception in asyncio task: %s",
             exception,
-            exc_info=(type(exception), exception, exception.__traceback__)
+            exc_info=(type(exception), exception, exception.__traceback__),
         )
     else:
         logger.error("Uncaught exception in asyncio: %s", context.get("message", "Unknown error"))
@@ -681,10 +707,15 @@ if __name__ == "__main__":
                 web.get("/discovery", discovery_handler),
                 web.get("/connections", connections_handler),
                 web.post("/connections", connections_handler),
-                web.post("/jdnow/sign-in", partial(
-                    jdnow_web.sign_in_handler, port=WEB_PORT, app_path=os.path.abspath(__file__),
-                    broadcast=ws_broadcast_response,
-                )),
+                web.post(
+                    "/jdnow/sign-in",
+                    partial(
+                        jdnow_web.sign_in_handler,
+                        port=WEB_PORT,
+                        app_path=os.path.abspath(__file__),
+                        broadcast=ws_broadcast_response,
+                    ),
+                ),
                 web.delete("/connections/{id}", connections_handler),
                 web.static("/css", get_static_path("static/css")),
                 web.static("/js", get_static_path("static/js")),

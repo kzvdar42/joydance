@@ -48,7 +48,8 @@ class AccelerometerPipelineTests(unittest.IsolatedAsyncioTestCase):
                     joycon._publish_input_report(report)
                 expected = [
                     (joycon.get_accel_x(report, i), joycon.get_accel_y(report, i), joycon.get_accel_z(report, i))
-                    for report in reports for i in range(3)
+                    for report in reports
+                    for i in range(3)
                 ]
                 self.assertEqual(controller.get_accel_events(), expected)
                 self.assertEqual(controller.get_accel_events(), [])
@@ -157,9 +158,14 @@ class AccelerometerPipelineTests(unittest.IsolatedAsyncioTestCase):
         joycon._run_input_reader()
         expected_samples = [sample for report in reports for sample in joycon.get_accels(report)]
         self.assertEqual(controller.get_accel_events(), expected_samples)
-        self.assertEqual([request.args[0][10:14] for request in device.write.call_args_list], [
-            b"\x43\x0f\x01\x00", b"\x42\x11\x01\x0c", b"\x42\x11\x01\x5c",
-        ])
+        self.assertEqual(
+            [request.args[0][10:14] for request in device.write.call_args_list],
+            [
+                b"\x43\x0f\x01\x00",
+                b"\x42\x11\x01\x0c",
+                b"\x42\x11\x01\x5c",
+            ],
+        )
         self.assertTrue(joycon._imu_ready)
         self.assertTrue(controller.is_connected())
         await controller.apply_motion_settings(idle_imu_shutdown=True, gyro_shutdown=False)
@@ -236,9 +242,13 @@ class AccelerometerPipelineTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(reads, 2)
                 self.assertEqual(
                     [call.args[0][10:15] for call in device.write.call_args_list],
-                    [b"\x40\x01\x00\x00\x00", b"\x41\x03\x00\x01\x01",
-                     b"\x48\x01\x00\x00\x00", b"\x03\x30\x00\x00\x00",
-                     b"\x30\x08\x00\x00\x00"],
+                    [
+                        b"\x40\x01\x00\x00\x00",
+                        b"\x41\x03\x00\x01\x01",
+                        b"\x48\x01\x00\x00\x00",
+                        b"\x03\x30\x00\x00\x00",
+                        b"\x30\x08\x00\x00\x00",
+                    ],
                 )
                 self.assertEqual(controller.get_latest_command(), Command.ACCEPT)
                 self.assertEqual(controller.get_accel_events(), joycon.get_accels(fresh))
@@ -250,8 +260,7 @@ class AccelerometerPipelineTests(unittest.IsolatedAsyncioTestCase):
         joycon._input_reader_gate.set()
         joycon._joycon_device = Mock()
         clock = 0
-        reports = iter([(0, 0x3F), (0.1, 0x3F), (0.3, 0x3F), (0.31, 0x30),
-                        (0.32, 0x3F), (0.33, 0x30)])
+        reports = iter([(0, 0x3F), (0.1, 0x3F), (0.3, 0x3F), (0.31, 0x30), (0.32, 0x3F), (0.33, 0x30)])
 
         def read():
             nonlocal clock

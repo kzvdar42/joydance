@@ -1,4 +1,5 @@
 """The uncompressed Harbour stream used by the JD23+ controller."""
+
 import asyncio
 import struct
 

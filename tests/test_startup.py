@@ -56,24 +56,32 @@ class StartupTests(unittest.IsolatedAsyncioTestCase):
                 session = MagicMock()
                 session.__aenter__.return_value = session
                 session.get.return_value = request
-                with (patch.object(dance, "JOYDANCE_VERSION", local),
-                      patch.object(dance.aiohttp, "ClientSession", return_value=session),
-                      patch("builtins.print") as printed):
+                with (
+                    patch.object(dance, "JOYDANCE_VERSION", local),
+                    patch.object(dance.aiohttp, "ClientSession", return_value=session),
+                    patch("builtins.print") as printed,
+                ):
                     await dance.check_for_updates()
                 notice = f"Version {remote.removeprefix('v')} is available"
                 self.assertEqual(any(notice in str(call) for call in printed.call_args_list), expected)
                 session.get.assert_called_once()
 
     async def test_update_requests_use_a_short_timeout_and_fall_back_to_tags(self):
-        for error in (TimeoutError(), dance.aiohttp.ClientConnectionError("offline"), RuntimeError("response unavailable")):
+        for error in (
+            TimeoutError(),
+            dance.aiohttp.ClientConnectionError("offline"),
+            RuntimeError("response unavailable"),
+        ):
             with self.subTest(error=type(error).__name__):
                 request = MagicMock()
                 request.__aenter__ = AsyncMock(side_effect=error)
                 session = MagicMock()
                 session.__aenter__.return_value = session
                 session.get.return_value = request
-                with patch.object(dance.aiohttp, "ClientSession", return_value=session) as factory, \
-                        patch("builtins.print"):
+                with (
+                    patch.object(dance.aiohttp, "ClientSession", return_value=session) as factory,
+                    patch("builtins.print"),
+                ):
                     await dance.check_for_updates()
                 self.assertEqual(factory.call_args.kwargs["timeout"].total, 3)
                 self.assertEqual(session.get.call_count, 2)

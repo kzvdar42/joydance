@@ -11,7 +11,6 @@ logger = logging.getLogger(__name__)
 
 
 class AbstractGameWrapper(ABC):
-
     def __init__(
         self,
         on_state_changed=None,

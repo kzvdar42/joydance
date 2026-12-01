@@ -1,4 +1,5 @@
 """Bounded public song assets shared read-only by the JDNow controllers in one app."""
+
 import asyncio
 from collections import OrderedDict
 

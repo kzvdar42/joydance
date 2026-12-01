@@ -35,28 +35,30 @@ class SavedConnectionsApiTests(unittest.IsolatedAsyncioTestCase):
     async def test_changes_are_persisted_and_sent_to_all_browsers(self):
         browsers = [await self.client.ws_connect("/ws"), await self.client.ws_connect("/ws")]
         await browsers[0].send_json({"cmd": "get_connections"})
-        self.assertEqual(await browsers[0].receive_json(timeout=1), {"cmd":"resp_get_connections", "data":[]})
+        self.assertEqual(await browsers[0].receive_json(timeout=1), {"cmd": "resp_get_connections", "data": []})
         response = await self.client.post("/connections", json=self.entry)
         self.assertEqual(response.status, 200)
         data = await response.json()
         entry = data["connection"]
         self.assertEqual(ConfigHandler(self.path).connections, [entry])
         for browser in browsers:
-            self.assertEqual(await browser.receive_json(timeout=1), {"cmd":"resp_get_connections", "data":[entry]})
-        response = await self.client.post("/connections", json={**entry, "name":"Updated"})
+            self.assertEqual(await browser.receive_json(timeout=1), {"cmd": "resp_get_connections", "data": [entry]})
+        response = await self.client.post("/connections", json={**entry, "name": "Updated"})
         updated = (await response.json())["connection"]
         for browser in browsers:
             self.assertEqual((await browser.receive_json(timeout=1))["data"], [updated])
         response = await self.client.delete("/connections/" + entry["id"])
-        self.assertEqual(await response.json(), {"connections":[]})
+        self.assertEqual(await response.json(), {"connections": []})
         for browser in browsers:
             self.assertEqual((await browser.receive_json(timeout=1))["data"], [])
         self.assertEqual(ConfigHandler(self.path).connections, [])
 
     async def test_invalid_requests_and_save_errors_are_reported(self):
-        response = await self.client.post("/connections", data=json.dumps(self.entry), headers={"Content-Type":"text/plain"})
+        response = await self.client.post(
+            "/connections", data=json.dumps(self.entry), headers={"Content-Type": "text/plain"}
+        )
         self.assertEqual(response.status, 400)
-        for payload in (None, [], "bad", {}, {**self.entry, "name":""}, {**self.entry, "console_ip_addr":""}):
+        for payload in (None, [], "bad", {}, {**self.entry, "name": ""}, {**self.entry, "console_ip_addr": ""}):
             with self.subTest(payload=payload):
                 response = await self.client.post("/connections", json=payload)
                 self.assertEqual(response.status, 400)

@@ -16,18 +16,25 @@ from joydance.games.v1.game import JustDanceGameV1
 class ConsoleDiscoveryBrowserTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.config = {
-            "pairing_method": "default", "host_ip_addr": "192.168.1.2",
-            "console_ip_addr": "192.168.1.3", "pairing_code": "123456",
+            "pairing_method": "default",
+            "host_ip_addr": "192.168.1.2",
+            "console_ip_addr": "192.168.1.3",
+            "pairing_code": "123456",
         }
         self.app = web.Application()
-        self.app.update({
-            app_keys.WEBSOCKETS: set(), app_keys.GAME_CONNECTIONS: {},
-            app_keys.CONFIG_HANDLER: SimpleNamespace(
-                data=self.config.copy(), validate_config_with_error=ConfigHandler.validate_config_with_error,
-            ),
-            app_keys.CONTROLLERS: {}, app_keys.CONTROLLERS_INFO: defaultdict(dict),
-            app_keys.CONNECTION_LOCKS: defaultdict(asyncio.Lock),
-        })
+        self.app.update(
+            {
+                app_keys.WEBSOCKETS: set(),
+                app_keys.GAME_CONNECTIONS: {},
+                app_keys.CONFIG_HANDLER: SimpleNamespace(
+                    data=self.config.copy(),
+                    validate_config_with_error=ConfigHandler.validate_config_with_error,
+                ),
+                app_keys.CONTROLLERS: {},
+                app_keys.CONTROLLERS_INFO: defaultdict(dict),
+                app_keys.CONNECTION_LOCKS: defaultdict(asyncio.Lock),
+            }
+        )
         self.app.router.add_get("/discovery", dance.discovery_handler)
         self.app.router.add_get("/ws", dance.websocket_handler)
         self.client = TestClient(TestServer(self.app))
@@ -61,8 +68,10 @@ class ConsoleDiscoveryBrowserTests(unittest.IsolatedAsyncioTestCase):
             await finish.wait()
             return []
 
-        with (patch.object(dance, "discover_consoles", side_effect=scan),
-              patch.object(dance, "disconnect_controller", new=AsyncMock()) as disconnect):
+        with (
+            patch.object(dance, "discover_consoles", side_effect=scan),
+            patch.object(dance, "disconnect_controller", new=AsyncMock()) as disconnect,
+        ):
             browser = await self.client.ws_connect("/ws")
             task = asyncio.ensure_future(self.client.get("/discovery"))
             try:
@@ -78,8 +87,12 @@ class ConsoleDiscoveryBrowserTests(unittest.IsolatedAsyncioTestCase):
     async def test_discovered_url_is_validated_and_passed_to_the_legacy_connection(self):
         controller = SimpleNamespace(serial="test", set_accel_collection=Mock(), set_player_led=AsyncMock())
         self.app[app_keys.CONTROLLERS][controller.serial] = controller
-        data = {**self.config, "controller_serial": "test", "pairing_method": "old",
-                "console_url": "http://192.168.1.3:9000/custom/"}
+        data = {
+            **self.config,
+            "controller_serial": "test",
+            "pairing_method": "old",
+            "console_url": "http://192.168.1.3:9000/custom/",
+        }
         with patch.object(JustDanceGameV1, "start_pair", new=AsyncMock(return_value=Mock())):
             await dance.connect_controller(self.app, None, data)
         game = self.app[app_keys.GAME_CONNECTIONS]["test"]

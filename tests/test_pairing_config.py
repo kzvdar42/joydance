@@ -14,8 +14,10 @@ class PairingConfigTests(unittest.TestCase):
                 with self.subTest(method=method, changes=changes):
                     config = {**complete, "pairing_method": method, **changes}
                     expected = not (
-                        method in {"default", "jdmo"} and (not config["host_ip_addr"] or not config["pairing_code"])
-                        or method in {"fast", "old"} and not config["console_ip_addr"]
+                        method in {"default", "jdmo"}
+                        and (not config["host_ip_addr"] or not config["pairing_code"])
+                        or method in {"fast", "old"}
+                        and not config["console_ip_addr"]
                     )
                     self.assertEqual(ConfigHandler.validate_config_with_error(config)[0], expected)
                     self.assertEqual(ConfigHandler.is_new_config_valid(config), expected)
@@ -32,7 +34,10 @@ class PairingConfigTests(unittest.TestCase):
                 self.assertFalse(ConfigHandler.validate_config_with_error({**config, **changes})[0])
 
     def test_jdmo_selection_survives_config_reload(self):
-        with tempfile.TemporaryDirectory() as directory, patch("joydance.config_handler.get_host_ip", return_value="192.168.1.2"):
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch("joydance.config_handler.get_host_ip", return_value="192.168.1.2"),
+        ):
             path = str(Path(directory) / "config.cfg")
             config = ConfigHandler(path)
             config.data = {"pairing_method": "jdmo", "host_ip_addr": "192.168.1.2", "pairing_code": "012345"}
@@ -44,9 +49,12 @@ class PairingConfigTests(unittest.TestCase):
 class HostAddressTests(unittest.TestCase):
     def test_private_lan_addresses_take_priority_over_other_addresses(self):
         for address in ("10.1.2.3", "172.16.0.1", "172.31.255.254", "192.168.1.2"):
-            with self.subTest(address=address), patch(
-                "joydance.config_handler.socket.gethostbyname_ex",
-                return_value=("host", [], ["invalid", "169.254.1.2", "192.0.2.3", "127.0.0.1", "8.8.8.8", address]),
+            with (
+                self.subTest(address=address),
+                patch(
+                    "joydance.config_handler.socket.gethostbyname_ex",
+                    return_value=("host", [], ["invalid", "169.254.1.2", "192.0.2.3", "127.0.0.1", "8.8.8.8", address]),
+                ),
             ):
                 self.assertEqual(get_host_ip(), address)
 
@@ -59,8 +67,12 @@ class HostAddressTests(unittest.TestCase):
             (["invalid"], None),
             ([], None),
         ):
-            with self.subTest(addresses=addresses), patch(
-                "joydance.config_handler.socket.gethostbyname_ex", return_value=("host", [], addresses),
+            with (
+                self.subTest(addresses=addresses),
+                patch(
+                    "joydance.config_handler.socket.gethostbyname_ex",
+                    return_value=("host", [], addresses),
+                ),
             ):
                 self.assertEqual(get_host_ip(), expected)
 

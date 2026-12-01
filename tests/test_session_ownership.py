@@ -17,7 +17,8 @@ from websockets.protocol import State
 class SessionOwnershipTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.controller = SimpleNamespace(
-            serial="test", is_connected=Mock(return_value=True),
+            serial="test",
+            is_connected=Mock(return_value=True),
             set_accel_collection=Mock(),
             set_player_led=AsyncMock(),
             animate_connecting_led=AsyncMock(),
@@ -29,13 +30,16 @@ class SessionOwnershipTests(unittest.IsolatedAsyncioTestCase):
             app_keys.WEBSOCKETS: set(),
             app_keys.CONNECTION_LOCKS: defaultdict(asyncio.Lock),
             app_keys.CONFIG_HANDLER: SimpleNamespace(
-                data={}, validate_config_with_error=ConfigHandler.validate_config_with_error,
+                data={},
+                validate_config_with_error=ConfigHandler.validate_config_with_error,
             ),
         }
         self.ws = SimpleNamespace(closed=False, send_json=AsyncMock())
         self.data = {
-            "controller_serial": "test", "pairing_method": "fast",
-            "host_ip_addr": "192.168.1.2", "console_ip_addr": "192.168.1.3",
+            "controller_serial": "test",
+            "pairing_method": "fast",
+            "host_ip_addr": "192.168.1.2",
+            "console_ip_addr": "192.168.1.3",
             "pairing_code": "123456",
         }
         self.sessions = []
@@ -82,28 +86,43 @@ class SessionOwnershipTests(unittest.IsolatedAsyncioTestCase):
                     game.is_connected = True
                     for browser in browsers:
                         browser.send_json.reset_mock()
-                    await game.on_message(json.dumps({"__class": "JD_OpenPhoneKeyboard_ConsoleCommandData", "isPassword": True}))
+                    await game.on_message(
+                        json.dumps({"__class": "JD_OpenPhoneKeyboard_ConsoleCommandData", "isPassword": True})
+                    )
                     for browser in browsers:
-                        browser.send_json.assert_awaited_once_with({
-                            "cmd": "resp_show_search", "data": {"serial": "test", "isPassword": True},
-                        })
+                        browser.send_json.assert_awaited_once_with(
+                            {
+                                "cmd": "resp_show_search",
+                                "data": {"serial": "test", "isPassword": True},
+                            }
+                        )
                         browser.send_json.reset_mock()
 
                     with patch.object(game, "attempt_reconnect", new=asyncio.Event().wait):
                         if reason == "popup":
                             await game.on_message(json.dumps({"__class": "JD_ClosePopup_ConsoleCommandData"}))
                         elif reason == "replacement":
-                            await game.on_message(json.dumps({
-                                "__class": "JD_PhoneUiSetupData", "isPopup": True,
-                                "inputSetup": {"isEnabled": False},
-                            }))
+                            await game.on_message(
+                                json.dumps(
+                                    {
+                                        "__class": "JD_PhoneUiSetupData",
+                                        "isPopup": True,
+                                        "inputSetup": {"isEnabled": False},
+                                    }
+                                )
+                            )
                             self.assertTrue(game.is_search_opened)
                             for browser in browsers:
                                 browser.send_json.assert_not_awaited()
-                            await game.on_message(json.dumps({
-                                "__class": "JD_PhoneUiSetupData", "isPopup": True,
-                                "setupData": {"__class": "JD_GenericPhoneUiData"},
-                            }))
+                            await game.on_message(
+                                json.dumps(
+                                    {
+                                        "__class": "JD_PhoneUiSetupData",
+                                        "isPopup": True,
+                                        "setupData": {"__class": "JD_GenericPhoneUiData"},
+                                    }
+                                )
+                            )
                         elif reason == "manual_disconnect":
                             await dance.disconnect_controller(self.app, self.ws, data)
                         elif reason == "connection_error":
@@ -113,12 +132,19 @@ class SessionOwnershipTests(unittest.IsolatedAsyncioTestCase):
                         self.assertFalse(game.is_search_opened)
                         for browser in browsers:
                             keyboard_updates = [
-                                call.args[0] for call in browser.send_json.await_args_list
+                                call.args[0]
+                                for call in browser.send_json.await_args_list
                                 if call.args[0]["cmd"] == "resp_hide_search"
                             ]
-                            self.assertEqual(keyboard_updates, [{
-                                "cmd": "resp_hide_search", "data": {"serial": "test"},
-                            }])
+                            self.assertEqual(
+                                keyboard_updates,
+                                [
+                                    {
+                                        "cmd": "resp_hide_search",
+                                        "data": {"serial": "test"},
+                                    }
+                                ],
+                            )
 
     async def test_replacement_and_stop_leave_no_old_pairing_or_retry_tasks(self):
         for method in ("old", "fast"):
@@ -183,7 +209,9 @@ class SessionOwnershipTests(unittest.IsolatedAsyncioTestCase):
         with self.assertLogs("dance", level="ERROR"):
             with self.assertRaises(ValueError):
                 await dance.connect_controller(
-                    self.app, self.ws, {**self.data, "pairing_method": "invalid"},
+                    self.app,
+                    self.ws,
+                    {**self.data, "pairing_method": "invalid"},
                 )
         self.assertIs(self.app[app_keys.GAME_CONNECTIONS]["test"], first)
         self.assertFalse(first.pair_task.done())

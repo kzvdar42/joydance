@@ -8,8 +8,13 @@ import logging
 
 import hid
 
-from .constants import (JOYCON_L_PRODUCT_ID, JOYCON_PRODUCT_IDS,
-                        JOYCON_R_PRODUCT_ID, JOYCON_PRO_PRODUCT_ID, JOYCON_VENDOR_ID)
+from .constants import (
+    JOYCON_L_PRODUCT_ID,
+    JOYCON_PRODUCT_IDS,
+    JOYCON_R_PRODUCT_ID,
+    JOYCON_PRO_PRODUCT_ID,
+    JOYCON_VENDOR_ID,
+)
 from joydance.controllers.hid_executor import HID_EXECUTOR
 from joydance.logging_utils import private_log_value, register_controller_serial
 from joydance.utils.errors import ControllerConnectionError
@@ -26,7 +31,7 @@ class JoyCon:
     _BASIC_OUTPUT_REPORT_SIZE = 0x0A
     _INPUT_REPORT_PERIOD = 0.015
     _INPUT_READ_TIMEOUT_MS = 100
-    _RUMBLE_DATA = b'\x00\x01\x40\x40\x00\x01\x40\x40'
+    _RUMBLE_DATA = b"\x00\x01\x40\x40\x00\x01\x40\x40"
 
     vendor_id: int
     product_id: int
@@ -37,14 +42,19 @@ class JoyCon:
     stick_cal: dict[str, list[int]]
 
     def __init__(
-        self, vendor_id: int, product_id: int, serial: str | None = None, simple_mode=False,
-        *, gyro_shutdown: bool = False,
+        self,
+        vendor_id: int,
+        product_id: int,
+        serial: str | None = None,
+        simple_mode=False,
+        *,
+        gyro_shutdown: bool = False,
     ):
         if vendor_id != JOYCON_VENDOR_ID:
-            raise ValueError(f'vendor_id is invalid: {vendor_id!r}')
+            raise ValueError(f"vendor_id is invalid: {vendor_id!r}")
 
         if product_id not in JOYCON_PRODUCT_IDS:
-            raise ValueError(f'product_id is invalid: {product_id!r}')
+            raise ValueError(f"product_id is invalid: {product_id!r}")
 
         self.vendor_id = vendor_id
         self.product_id = product_id
@@ -119,21 +129,15 @@ class JoyCon:
         with self._connection_lifecycle_lock:
             is_current = request_generation == self._connection_generation
         if not is_current:
-            raise ControllerConnectionError(
-                f"{id(self)} {self.serial}: connection request was stopped"
-            )
+            raise ControllerConnectionError(f"{id(self)} {self.serial}: connection request was stopped")
 
     def _begin_connection_attempt(self, request_generation, allow_reopen):
         with self._connection_lifecycle_lock:
             if request_generation != self._connection_generation:
-                raise ControllerConnectionError(
-                    f"{id(self)} {self.serial}: connection request was stopped"
-                )
+                raise ControllerConnectionError(f"{id(self)} {self.serial}: connection request was stopped")
             if self._closed:
                 if not allow_reopen:
-                    raise ControllerConnectionError(
-                        f"{id(self)} {self.serial}: controller is closed"
-                    )
+                    raise ControllerConnectionError(f"{id(self)} {self.serial}: controller is closed")
                 reopening_after_close = True
                 self._closed = False
             else:
@@ -165,20 +169,14 @@ class JoyCon:
             connection_generation,
             connection_cancel,
         ):
-            raise ControllerConnectionError(
-                f"{id(self)} {self.serial}: connection attempt was stopped"
-            )
+            raise ControllerConnectionError(f"{id(self)} {self.serial}: connection attempt was stopped")
 
     def _ensure_active_connection_is_not_stopped(self):
         with self._connection_lifecycle_lock:
             connection_cancel = self._active_connection_cancel
-            is_stopped = self._closed or (
-                connection_cancel is not None and connection_cancel.is_set()
-            )
+            is_stopped = self._closed or (connection_cancel is not None and connection_cancel.is_set())
         if is_stopped:
-            raise ControllerConnectionError(
-                f"{id(self)} {self.serial}: connection attempt was stopped"
-            )
+            raise ControllerConnectionError(f"{id(self)} {self.serial}: connection attempt was stopped")
 
     def _wait_for_connection(
         self,
@@ -202,9 +200,7 @@ class JoyCon:
     async def _run_in_thread(self, func, *args):
         """Run a blocking call in a thread and finish safely on cancellation."""
         loop = asyncio.get_running_loop()
-        task = asyncio.ensure_future(
-            loop.run_in_executor(HID_EXECUTOR, functools.partial(func, *args))
-        )
+        task = asyncio.ensure_future(loop.run_in_executor(HID_EXECUTOR, functools.partial(func, *args)))
         try:
             return await asyncio.shield(task)
         except asyncio.CancelledError:
@@ -251,9 +247,7 @@ class JoyCon:
                         or self._active_connection_cancel is not connection_cancel
                         or connection_cancel.is_set()
                     ):
-                        raise ControllerConnectionError(
-                            f"{id(self)} {self.serial}: connection attempt was stopped"
-                        )
+                        raise ControllerConnectionError(f"{id(self)} {self.serial}: connection attempt was stopped")
                     self._input_reader_gate.clear()
                     self.is_connected.clear()
 
@@ -336,19 +330,15 @@ class JoyCon:
                         or self._active_connection_cancel is not connection_cancel
                         or connection_cancel.is_set()
                     ):
-                        raise ControllerConnectionError(
-                            f"{id(self)} {self.serial}: connection attempt was stopped"
-                        )
+                        raise ControllerConnectionError(f"{id(self)} {self.serial}: connection attempt was stopped")
                     self._input_reader_gate.set()
                     self._should_run.set()
 
                 started_new_input_thread = False
-                if (
-                    self._input_reader_thread is None
-                    or not self._input_reader_thread.is_alive()
-                ):
+                if self._input_reader_thread is None or not self._input_reader_thread.is_alive():
                     self._input_reader_thread = threading.Thread(
-                        target=self._run_input_reader, daemon=True,
+                        target=self._run_input_reader,
+                        daemon=True,
                     )
                     self._input_reader_thread.start()
                     started_new_input_thread = True
@@ -492,7 +482,7 @@ class JoyCon:
             else:
                 raise ValueError("Unrecognized HID library implementation. Supported libraries: hidapi or hid")
         except OSError as e:
-            raise OSError('JoyCon connection failed') from e
+            raise OSError("JoyCon connection failed") from e
         return _joycon_device
 
     def _close(self):
@@ -535,7 +525,7 @@ class JoyCon:
         """Safely disconnect the device"""
         try:
             # Request controller sleep before closing the HID handle.
-            self._write_output_report(b'\x01', b'\x06', b'\x00')
+            self._write_output_report(b"\x01", b"\x06", b"\x00")
         finally:
             self.close()
 
@@ -600,13 +590,8 @@ class JoyCon:
                             next_mode_restore = time.monotonic() + self._subcommand_resend_interval
 
                         self._publish_input_report(report)
-                        if (
-                            self._input_report_deadline is not None
-                            and time.monotonic() >= self._input_report_deadline
-                        ):
-                            raise TimeoutError(
-                                f"No valid full input report for {self._input_report_timeout:.1f}s"
-                            )
+                        if self._input_report_deadline is not None and time.monotonic() >= self._input_report_deadline:
+                            raise TimeoutError(f"No valid full input report for {self._input_report_timeout:.1f}s")
                         if report and report[0] == 0x30:
                             next_mode_restore = 0
                         continue
@@ -624,9 +609,9 @@ class JoyCon:
 
     def _read_input_report(self) -> bytes:
         if self._joycon_device:
-            return bytes(self._joycon_device.read(
-                max_length=self._INPUT_REPORT_SIZE, timeout_ms=self._INPUT_READ_TIMEOUT_MS
-            ))
+            return bytes(
+                self._joycon_device.read(max_length=self._INPUT_REPORT_SIZE, timeout_ms=self._INPUT_READ_TIMEOUT_MS)
+            )
 
     def _publish_input_report(self, report):
         if len(report) < self._INPUT_REPORT_SIZE or report[0] != 0x30:
@@ -640,7 +625,7 @@ class JoyCon:
             if self._accel_reports is not None and self._imu_enabled:
                 if not self._imu_ready:
                     # The first reports after wake can contain empty IMU samples.
-                    self._imu_ready = all(any(report[offset:offset + 6]) for offset in (13, 25, 37))
+                    self._imu_ready = all(any(report[offset : offset + 6]) for offset in (13, 25, 37))
                 if self._imu_ready:
                     self._accel_reports.append(report)
             self.is_connected.set()
@@ -658,35 +643,35 @@ class JoyCon:
             )
             return
 
-        packet_number = self._packet_number.to_bytes(1, byteorder='little')
-        if command == b'\x10':
-            report = b''.join([command, packet_number, self._rumble_data])
+        packet_number = self._packet_number.to_bytes(1, byteorder="little")
+        if command == b"\x10":
+            report = b"".join([command, packet_number, self._rumble_data])
             expected_report_size = self._BASIC_OUTPUT_REPORT_SIZE
         else:
-            report = b''.join([
-                command,
-                packet_number,
-                self._rumble_data,
-                subcommand,
-                argument,
-            ])
-            expected_report_size = (
-                self._COMMAND_OUTPUT_REPORT_SIZE
-                if command == b'\x01'
-                else len(report)
+            report = b"".join(
+                [
+                    command,
+                    packet_number,
+                    self._rumble_data,
+                    subcommand,
+                    argument,
+                ]
             )
+            expected_report_size = self._COMMAND_OUTPUT_REPORT_SIZE if command == b"\x01" else len(report)
 
         if len(report) > expected_report_size:
             raise ValueError(
-                f"Output report {command.hex()} is {len(report)} bytes, "
-                f"expected at most {expected_report_size}"
+                f"Output report {command.hex()} is {len(report)} bytes, expected at most {expected_report_size}"
             )
 
-        report = report.ljust(expected_report_size, b'\x00')
+        report = report.ljust(expected_report_size, b"\x00")
         if logger.isEnabledFor(logging.DEBUG):
             logger.debug(
                 "%s: JoyCon writing output report report_id=%s len=%s is_with_rumble=%s",
-                self.serial, command.hex(), len(report), self._rumble_data != JoyCon._RUMBLE_DATA,
+                self.serial,
+                command.hex(),
+                len(report),
+                self._rumble_data != JoyCon._RUMBLE_DATA,
             )
         bytes_written = device.write(report)
         # Windows HIDAPI can return the padded report length for short payloads.
@@ -709,13 +694,14 @@ class JoyCon:
         argument,
         timeout=None,
         response_validator=None,
-        *, publish_reports=False,
+        *,
+        publish_reports=False,
     ) -> tuple[bool, bytes]:
         # Called by setup with the reader paused, or by the reader itself for live settings.
         if timeout is None:
             timeout = self._subcommand_response_timeout
 
-        self._write_output_report(b'\x01', subcommand, argument)
+        self._write_output_report(b"\x01", subcommand, argument)
 
         deadline = time.monotonic() + timeout
         next_resend = time.monotonic() + self._subcommand_resend_interval
@@ -753,13 +739,15 @@ class JoyCon:
                     if logger.isEnabledFor(logging.DEBUG):
                         logger.debug(
                             "%s: ignoring stale subcommand response for %s: %s",
-                            self.serial, subcommand.hex(), private_log_value(response.hex()),
+                            self.serial,
+                            subcommand.hex(),
+                            private_log_value(response.hex()),
                         )
                 else:
                     return response[0] & 0x80, response  # (ack, data)
 
             if now >= next_resend:
-                self._write_output_report(b'\x01', subcommand, argument)
+                self._write_output_report(b"\x01", subcommand, argument)
                 next_resend = now + self._subcommand_resend_interval
 
     def _wait_for_any_input_report(self):
@@ -773,8 +761,7 @@ class JoyCon:
             return report
 
         raise ControllerConnectionError(
-            f"{id(self)} {self.serial}: no input reports after full-mode setup; "
-            f"empty_reports={empty_reports}"
+            f"{id(self)} {self.serial}: no input reports after full-mode setup; empty_reports={empty_reports}"
         )
 
     def _prepare_input_reports(self):
@@ -782,31 +769,31 @@ class JoyCon:
 
         Full mode is required before SPI reads reliably return input report 0x21.
         """
-        self._write_output_report(b'\x01', b'\x08', b'\x00')
+        self._write_output_report(b"\x01", b"\x08", b"\x00")
         time.sleep(0.02)
-        self._write_output_report(b'\x01', b'\x03', b'\x30')
+        self._write_output_report(b"\x01", b"\x03", b"\x30")
         time.sleep(0.02)
 
     def _spi_flash_read(self, address, size) -> bytes:
-        assert size <= 0x1d
+        assert size <= 0x1D
         argument = address.to_bytes(4, "little") + size.to_bytes(1, "little")
 
         def is_matching_spi_flash_read_response(response):
             return len(response) >= size + 7 and response[2:7] == argument
 
         ack, report = self._send_subcmd_get_response(
-            b'\x10',
+            b"\x10",
             argument,
             response_validator=is_matching_spi_flash_read_response,
         )
         if not ack:
             raise OSError(f"After SPI read @ {address:#06x}: got NACK")
 
-        if report[:2] != b'\x90\x10':
+        if report[:2] != b"\x90\x10":
             raise OSError(f"Something else than the expected ACK was received! {report}")
         assert report[2:7] == argument, (report[2:5], argument)
 
-        return report[7:size + 7]
+        return report[7 : size + 7]
 
     def _read_joycon_data(self):
         try:
@@ -825,9 +812,7 @@ class JoyCon:
             logger.debug("%s: Error reading JoyCon colors", self.serial, exc_info=True)
 
         self._set_default_stick_calibration()
-        stick_sides = ("left", "right") if self.is_pro() else (
-            "left" if self.is_left() else "right",
-        )
+        stick_sides = ("left", "right") if self.is_pro() else ("left" if self.is_left() else "right",)
         for side in stick_sides:
             try:
                 self.stick_cal[side] = self._read_stick_calibration_data(side)
@@ -844,21 +829,24 @@ class JoyCon:
 
         try:
             # user IMU data
-            if self._spi_flash_read(0x8026, 2) == b"\xB2\xA1":
+            if self._spi_flash_read(0x8026, 2) == b"\xb2\xa1":
                 imu_cal = self._spi_flash_read(0x8028, 24)
             # factory IMU data
             else:
                 imu_cal = self._spi_flash_read(0x6020, 24)
 
-            self.set_accel_calibration((
-                self._to_int16le_from_2bytes(imu_cal[0], imu_cal[1]),
-                self._to_int16le_from_2bytes(imu_cal[2], imu_cal[3]),
-                self._to_int16le_from_2bytes(imu_cal[4], imu_cal[5]),
-            ), (
-                self._to_int16le_from_2bytes(imu_cal[6], imu_cal[7]),
-                self._to_int16le_from_2bytes(imu_cal[8], imu_cal[9]),
-                self._to_int16le_from_2bytes(imu_cal[10], imu_cal[11]),
-            ))
+            self.set_accel_calibration(
+                (
+                    self._to_int16le_from_2bytes(imu_cal[0], imu_cal[1]),
+                    self._to_int16le_from_2bytes(imu_cal[2], imu_cal[3]),
+                    self._to_int16le_from_2bytes(imu_cal[4], imu_cal[5]),
+                ),
+                (
+                    self._to_int16le_from_2bytes(imu_cal[6], imu_cal[7]),
+                    self._to_int16le_from_2bytes(imu_cal[8], imu_cal[9]),
+                    self._to_int16le_from_2bytes(imu_cal[10], imu_cal[11]),
+                ),
+            )
         except Exception:
             self._set_default_accel_calibration()
             logger.warning("%s: Error reading IMU calibration data; using defaults", self.serial)
@@ -870,7 +858,7 @@ class JoyCon:
         use_user_data = False
         buf = None
         try:
-            if self._spi_flash_read(user_stick_cal_addr - 2, 2) == b"\xB2\xA1":
+            if self._spi_flash_read(user_stick_cal_addr - 2, 2) == b"\xb2\xa1":
                 buf = self._spi_flash_read(user_stick_cal_addr, 9)
                 use_user_data = True
         except Exception:
@@ -888,7 +876,7 @@ class JoyCon:
         if buf is None:
             return self.stick_cal[side]
 
-        if len(buf) != 9 or buf == b"\xFF" * 9:
+        if len(buf) != 9 or buf == b"\xff" * 9:
             raise ValueError("Invalid stick calibration data")
         stick_cal = [0] * 6
 
@@ -917,23 +905,22 @@ class JoyCon:
         }
         if self.is_pro():
             # Match hid-nintendo's fallback center (2000) and range (500–3500).
-            self.stick_cal = {
-                side: [1500, 1500, 2000, 2000, 1500, 1500]
-                for side in ("left", "right")
-            }
+            self.stick_cal = {side: [1500, 1500, 2000, 2000, 1500, 1500] for side in ("left", "right")}
 
     def _has_lsm6ds3_imu(self, *, publish_reports=False):
         try:
             ack, reply = self._send_subcmd_get_response(
-                b'\x43', b'\x0f\x01', timeout=self._subcommand_resend_interval,
+                b"\x43",
+                b"\x0f\x01",
+                timeout=self._subcommand_resend_interval,
                 publish_reports=publish_reports,
             )
-        except (ControllerConnectionError, OSError):
+        except ControllerConnectionError, OSError:
             raise
         except Exception:
             logger.debug("%s: IMU identification failed", self.serial, exc_info=True)
             return False
-        return bool(ack and reply.startswith(b'\xc0\x43\x0f\x01\x69'))
+        return bool(ack and reply.startswith(b"\xc0\x43\x0f\x01\x69"))
 
     def get_motion_settings(self):
         return {"idle_imu_shutdown": self._idle_imu_shutdown, "gyro_shutdown": self._gyro_shutdown}
@@ -952,8 +939,7 @@ class JoyCon:
 
     @property
     def motion_settings_applied(self):
-        return (self._gyro_shutdown_checked == self._gyro_shutdown
-                and self._imu_enabled == self._needs_motion)
+        return self._gyro_shutdown_checked == self._gyro_shutdown and self._imu_enabled == self._needs_motion
 
     def _apply_pending_motion_settings(self):
         gyro_shutdown = self._gyro_shutdown
@@ -961,7 +947,9 @@ class JoyCon:
             supported = gyro_shutdown and self._has_lsm6ds3_imu(publish_reports=True)
             if self._imu_enabled and (supported or self._gyro_shutdown_supported):
                 self._write_output_report(
-                    b'\x01', b'\x42', b'\x11\x01' + (b'\x0c' if supported else b'\x5c'),
+                    b"\x01",
+                    b"\x42",
+                    b"\x11\x01" + (b"\x0c" if supported else b"\x5c"),
                 )
             self._gyro_shutdown_supported = supported
             self._gyro_shutdown_checked = gyro_shutdown
@@ -970,17 +958,17 @@ class JoyCon:
             self._set_imu_enabled(needs_motion)
 
     def _set_imu_enabled(self, enabled):
-        self._write_output_report(b'\x01', b'\x40', bytes([enabled]))
+        self._write_output_report(b"\x01", b"\x40", bytes([enabled]))
         if enabled:
             time.sleep(0.02)
             # Calibration assumes +/-8 g. Restore it after enabling the IMU.
             # https://github.com/dekuNukem/Nintendo_Switch_Reverse_Engineering/blob/master/bluetooth_hid_subcommands_notes.md#subcommand-0x41-set-imu-sensitivity
             # +/-2000 dps, +/-8 g, 208 Hz gyro, 100 Hz accelerometer filter.
-            self._write_output_report(b'\x01', b'\x41', b'\x03\x00\x01\x01')
+            self._write_output_report(b"\x01", b"\x41", b"\x03\x00\x01\x01")
             if self._gyro_shutdown_supported:
                 time.sleep(0.02)
                 # Clear the gyro data rate in CTRL2_G, preserving the ±2000 dps range bits.
-                self._write_output_report(b'\x01', b'\x42', b'\x11\x01\x0c')
+                self._write_output_report(b"\x01", b"\x42", b"\x11\x01\x0c")
         self._imu_enabled = enabled
         self._imu_ready = False
 
@@ -988,13 +976,12 @@ class JoyCon:
         logger.debug("%s: _setup_sensors", self.serial)
         self._set_imu_enabled(self._needs_motion)
         time.sleep(0.02)
-        self._write_output_report(b'\x01', b'\x48', b'\x01')
+        self._write_output_report(b"\x01", b"\x48", b"\x01")
         time.sleep(0.02)
         # Change format of input report
-        self._write_output_report(b'\x01', b'\x03', b'\x30')
+        self._write_output_report(b"\x01", b"\x03", b"\x30")
         # A disconnect can change the requested LEDs while the device is offline.
-        self._write_output_report(
-            b'\x01', b'\x30', self._player_lamp_pattern.to_bytes(1, byteorder='little'))
+        self._write_output_report(b"\x01", b"\x30", self._player_lamp_pattern.to_bytes(1, byteorder="little"))
         logger.debug("%s: _setup_sensors done", self.serial)
 
     @staticmethod
@@ -1028,7 +1015,7 @@ class JoyCon:
     def get_actual_stick_value(self, pre_cal, orientation, side):  # X/Horizontal = 0, Y/Vertical = 1
         stick_cal = self.stick_cal[side]
         diff = pre_cal - stick_cal[2 + orientation]
-        if (abs(diff) < self.deadzone[side]):
+        if abs(diff) < self.deadzone[side]:
             return 0
         elif diff > 0:  # Axis is above center
             return diff / stick_cal[orientation]
@@ -1127,32 +1114,28 @@ class JoyCon:
         if not (self.is_left() or self.is_pro()):
             return 0
 
-        pre_cal = self._get_nbit_from_input_report(6, 0, 8) \
-            | (self._get_nbit_from_input_report(7, 0, 4) << 8)
+        pre_cal = self._get_nbit_from_input_report(6, 0, 8) | (self._get_nbit_from_input_report(7, 0, 4) << 8)
         return self.get_actual_stick_value(pre_cal, 0, "left")
 
     def get_stick_left_vertical(self):
         if not (self.is_left() or self.is_pro()):
             return 0
 
-        pre_cal = self._get_nbit_from_input_report(7, 4, 4) \
-            | (self._get_nbit_from_input_report(8, 0, 8) << 4)
+        pre_cal = self._get_nbit_from_input_report(7, 4, 4) | (self._get_nbit_from_input_report(8, 0, 8) << 4)
         return self.get_actual_stick_value(pre_cal, 1, "left")
 
     def get_stick_right_horizontal(self):
         if self.is_left():
             return 0
 
-        pre_cal = self._get_nbit_from_input_report(9, 0, 8) \
-            | (self._get_nbit_from_input_report(10, 0, 4) << 8)
+        pre_cal = self._get_nbit_from_input_report(9, 0, 8) | (self._get_nbit_from_input_report(10, 0, 4) << 8)
         return self.get_actual_stick_value(pre_cal, 0, "right")
 
     def get_stick_right_vertical(self):
         if self.is_left():
             return 0
 
-        pre_cal = self._get_nbit_from_input_report(10, 4, 4) \
-            | (self._get_nbit_from_input_report(11, 0, 8) << 4)
+        pre_cal = self._get_nbit_from_input_report(10, 4, 4) | (self._get_nbit_from_input_report(11, 0, 8) << 4)
         return self.get_actual_stick_value(pre_cal, 1, "right")
 
     def set_accel_collection(self, enabled):
@@ -1177,8 +1160,7 @@ class JoyCon:
         accels = []
         for offset in _ACCEL_SAMPLE_OFFSETS:
             x, y, z = _ACCEL_SAMPLE.unpack_from(input_report, offset)
-            accels.append((x * self._ACCEL_COEFF_X, y * self._ACCEL_COEFF_Y * sign,
-                           z * self._ACCEL_COEFF_Z * sign))
+            accels.append((x * self._ACCEL_COEFF_X, y * self._ACCEL_COEFF_Y * sign, z * self._ACCEL_COEFF_Z * sign))
 
         return accels
 
@@ -1187,10 +1169,8 @@ class JoyCon:
             input_report = self._input_report
 
         if sample_idx not in (0, 1, 2):
-            raise IndexError('sample_idx should be between 0 and 2')
-        data = self._to_int16le_from_2bytes(
-            input_report[13 + sample_idx * 12],
-            input_report[14 + sample_idx * 12])
+            raise IndexError("sample_idx should be between 0 and 2")
+        data = self._to_int16le_from_2bytes(input_report[13 + sample_idx * 12], input_report[14 + sample_idx * 12])
         return data * self._ACCEL_COEFF_X
 
     def get_accel_y(self, input_report=None, sample_idx=0):
@@ -1198,10 +1178,8 @@ class JoyCon:
             input_report = self._input_report
 
         if sample_idx not in (0, 1, 2):
-            raise IndexError('sample_idx should be between 0 and 2')
-        data = self._to_int16le_from_2bytes(
-            input_report[15 + sample_idx * 12],
-            input_report[16 + sample_idx * 12])
+            raise IndexError("sample_idx should be between 0 and 2")
+        data = self._to_int16le_from_2bytes(input_report[15 + sample_idx * 12], input_report[16 + sample_idx * 12])
         return data * self._ACCEL_COEFF_Y * (1 if self.is_left() else -1)
 
     def get_accel_z(self, input_report=None, sample_idx=0):
@@ -1209,10 +1187,8 @@ class JoyCon:
             input_report = self._input_report
 
         if sample_idx not in (0, 1, 2):
-            raise IndexError('sample_idx should be between 0 and 2')
-        data = self._to_int16le_from_2bytes(
-            input_report[17 + sample_idx * 12],
-            input_report[18 + sample_idx * 12])
+            raise IndexError("sample_idx should be between 0 and 2")
+        data = self._to_int16le_from_2bytes(input_report[17 + sample_idx * 12], input_report[18 + sample_idx * 12])
         return data * self._ACCEL_COEFF_Z * (1 if self.is_left() else -1)
 
     def get_status(self) -> dict:
@@ -1250,7 +1226,7 @@ class JoyCon:
                     "sl": self.get_button_left_sl(),
                     "l": self.get_button_l(),
                     "zl": self.get_button_zl(),
-                }
+                },
             },
             "analog-sticks": {
                 "left": {
@@ -1274,9 +1250,23 @@ class JoyCon:
         if amplitude <= 0.117471:
             # The reference has no low-amplitude formula; use its published values.
             low_amplitudes = (
-                0.0, 0.007843, 0.011823, 0.014061, 0.016720, 0.019885,
-                0.023648, 0.028123, 0.033442, 0.039771, 0.047296,
-                0.056246, 0.066886, 0.079542, 0.094592, 0.112491, 0.117471,
+                0.0,
+                0.007843,
+                0.011823,
+                0.014061,
+                0.016720,
+                0.019885,
+                0.023648,
+                0.028123,
+                0.033442,
+                0.039771,
+                0.047296,
+                0.056246,
+                0.066886,
+                0.079542,
+                0.094592,
+                0.112491,
+                0.117471,
             )
             amp_encoded = min(range(len(low_amplitudes)), key=lambda i: abs(low_amplitudes[i] - amplitude))
         elif amplitude < 0.229908:
@@ -1291,12 +1281,14 @@ class JoyCon:
         freq_encoded = round(math.log2(frequency / 10.0) * 32.0)
         high_frequency = (max(0x61, min(0xDF, freq_encoded)) - 0x60) * 4
         low_frequency = max(0x41, min(0xBF, freq_encoded)) - 0x40
-        actuator = bytes([
-            high_frequency & 0xFF,
-            (amp_encoded << 1) | (high_frequency >> 8),
-            low_frequency | ((amp_encoded & 1) << 7),
-            0x40 + (amp_encoded >> 1),
-        ])
+        actuator = bytes(
+            [
+                high_frequency & 0xFF,
+                (amp_encoded << 1) | (high_frequency >> 8),
+                low_frequency | ((amp_encoded & 1) << 7),
+                0x40 + (amp_encoded >> 1),
+            ]
+        )
         return actuator * 2
 
     @property
@@ -1311,7 +1303,7 @@ class JoyCon:
 
     def rumble(self, frequency=320.0, amplitude=0.0):
         """Send a rumble effect to the JoyCon.
-        
+
         Args:
             frequency (float): Frequency in Hz (40.875885-1252.572266)
             amplitude (float): Amplitude from 0.0 to 1.0
@@ -1322,7 +1314,7 @@ class JoyCon:
 
         self._rumble_data = self.encode_rumble_data(frequency, amplitude)
         # Report 0x10 carries rumble without a subcommand.
-        self._write_output_report(b'\x10', b'\x00', b'\x00')
+        self._write_output_report(b"\x10", b"\x00", b"\x00")
 
     def rumble_two_band(self, low_frequency, low_amplitude, high_frequency, high_amplitude):
         """Send independent low and high bands using the same safe encoder."""
@@ -1331,12 +1323,12 @@ class JoyCon:
         low = self.encode_rumble_data(low_frequency, low_amplitude)
         high = self.encode_rumble_data(high_frequency, high_amplitude)
         self._rumble_data = (high[:2] + low[2:4]) * 2
-        self._write_output_report(b'\x10', b'\x00', b'\x00')
+        self._write_output_report(b"\x10", b"\x00", b"\x00")
 
     def stop_rumble(self):
         """Stop any active rumble effect"""
         self._rumble_data = self._RUMBLE_DATA
-        self._write_output_report(b'\x10', b'\x00', b'\x00')
+        self._write_output_report(b"\x10", b"\x00", b"\x00")
 
     def set_player_lamp_on(self, on_pattern: int):
         self.set_player_lamp(on_pattern & 0xF)
@@ -1346,8 +1338,6 @@ class JoyCon:
 
     def set_player_lamp(self, pattern: int):
         logger.debug("%s %s: set_player_lamp %s", id(self), self.serial, pattern)
-        argument = pattern.to_bytes(1, byteorder='little')
+        argument = pattern.to_bytes(1, byteorder="little")
         self._player_lamp_pattern = pattern
-        self._write_output_report(
-            b'\x01', b'\x30',
-            argument)
+        self._write_output_report(b"\x01", b"\x30", argument)

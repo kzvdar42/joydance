@@ -12,7 +12,14 @@ from websockets.frames import Close, Frame, Opcode
 from websockets.protocol import State
 
 from joydance import logging_utils
-from joydance.constants import JD_PING_INTERVAL, JD_PING_TIMEOUT, JD_SERVICE_TIMEOUT, JDMO_PAIRING_URL, PairingMethod, PairingState
+from joydance.constants import (
+    JD_PING_INTERVAL,
+    JD_PING_TIMEOUT,
+    JD_SERVICE_TIMEOUT,
+    JDMO_PAIRING_URL,
+    PairingMethod,
+    PairingState,
+)
 from joydance.games.v1.game import JustDanceGameV1
 from joydance.games.v2.game import JustDanceGameV2
 from joydance.utils import GameConnectionError
@@ -30,13 +37,22 @@ class GameConnectionTests(unittest.IsolatedAsyncioTestCase):
 
     def make_game(self, game_class, **kwargs):
         controller = SimpleNamespace(
-            serial="connection-test", is_connected=Mock(return_value=True),
-            set_accel_collection=Mock(), set_player_led=AsyncMock(),
-            animate_connecting_led=AsyncMock(), get_latest_command=Mock(return_value=None),
+            serial="connection-test",
+            is_connected=Mock(return_value=True),
+            set_accel_collection=Mock(),
+            set_player_led=AsyncMock(),
+            animate_connecting_led=AsyncMock(),
+            get_latest_command=Mock(return_value=None),
             get_joystick_command=Mock(return_value=None),
         )
-        game = game_class(controller, pairing_code="123456", host_ip_addr="127.0.0.1",
-                          on_state_changed=AsyncMock(), on_game_message=AsyncMock(), **kwargs)
+        game = game_class(
+            controller,
+            pairing_code="123456",
+            host_ip_addr="127.0.0.1",
+            on_state_changed=AsyncMock(),
+            on_game_message=AsyncMock(),
+            **kwargs,
+        )
         game.attempt_reconnect = AsyncMock()
         self.addAsyncCleanup(game.disconnect, should_reconnect=False)
         return game
@@ -68,14 +84,21 @@ class GameConnectionTests(unittest.IsolatedAsyncioTestCase):
         with patch("joydance.games.justdance_abstract.asyncio.sleep", side_effect=advance_frame):
             await game.tick()
         states = [call.args for call in logger.debug.call_args_list if call.args[0].startswith("%s: Tick state")]
-        self.assertEqual([args[2:] for args in states], [
-            (True, False, False), (True, True, False), (False, True, False),
-        ])
+        self.assertEqual(
+            [args[2:] for args in states],
+            [
+                (True, False, False),
+                (True, True, False),
+                (False, True, False),
+            ],
+        )
         self.assertEqual(sleeps, 6)
         game.disconnect.assert_awaited_once_with(should_reconnect=True)
 
     def http_session(self, status=200, body="OK", json_body=None):
-        response = SimpleNamespace(status=status, text=AsyncMock(return_value=body), json=AsyncMock(return_value=json_body))
+        response = SimpleNamespace(
+            status=status, text=AsyncMock(return_value=body), json=AsyncMock(return_value=json_body)
+        )
         request = MagicMock()
         request.__aenter__.return_value = response
         session = MagicMock()
@@ -102,7 +125,9 @@ class GameConnectionTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_legacy_discovery_uses_advertised_url_on_every_connection_attempt(self):
         game = self.make_game(
-            JustDanceGameV1, console_ip_addr="192.168.1.8", pairing_method="old",
+            JustDanceGameV1,
+            console_ip_addr="192.168.1.8",
+            pairing_method="old",
             console_url="ws://192.168.1.8:9000/custom/smartphone?token=123",
         )
         game.connect_ws = AsyncMock()
@@ -132,7 +157,9 @@ class GameConnectionTests(unittest.IsolatedAsyncioTestCase):
         pairing_session = self.http_session(json_body={"pairingUrl": "https://127.0.0.1:8080"})
         with (
             patch("joydance.games.v2.game.discover_jdmo_game", new=AsyncMock()) as discover,
-            patch("joydance.games.v2.pairing.aiohttp.ClientSession", side_effect=[auth_session, pairing_session]) as client,
+            patch(
+                "joydance.games.v2.pairing.aiohttp.ClientSession", side_effect=[auth_session, pairing_session]
+            ) as client,
         ):
             await game.get_access_token()
             await game.send_pairing_code()
@@ -152,9 +179,16 @@ class GameConnectionTests(unittest.IsolatedAsyncioTestCase):
                 path = "initiate-punch-pairing" if punch else "pairing-info"
                 self.assertEqual(args, ("POST" if punch else "GET", f"{JDMO_PAIRING_URL}/v1/{path}"))
                 self.assertEqual(kwargs["params"], None if punch else {"code": "123456"})
-                self.assertEqual(kwargs["json"], {
-                    "pairingCode": "123456", "mobileIP": "127.0.0.1", "mobilePort": game.host_port,
-                } if punch else None)
+                self.assertEqual(
+                    kwargs["json"],
+                    {
+                        "pairingCode": "123456",
+                        "mobileIP": "127.0.0.1",
+                        "mobilePort": game.host_port,
+                    }
+                    if punch
+                    else None,
+                )
                 self.assertNotIn("ssl", kwargs)
                 self.assertEqual(factory.call_args.kwargs["timeout"].total, JD_SERVICE_TIMEOUT)
                 self.assertNotIn("Authorization", factory.call_args.kwargs["headers"])
@@ -163,7 +197,8 @@ class GameConnectionTests(unittest.IsolatedAsyncioTestCase):
         for punch in (False, True):
             for status, body, fallback in (
                 (404, "Cannot GET /sessions/v1/pairing-info", True),
-                (405, "", True), (404, "null", True),
+                (405, "", True),
+                (404, "null", True),
                 (404, '{"code":"INVALID_CODE"}', False),
                 (400, '{"code":"INVALID_CODE"}', False),
                 (503, "Service unavailable", False),
@@ -183,9 +218,16 @@ class GameConnectionTests(unittest.IsolatedAsyncioTestCase):
                             with self.assertRaises(GameConnectionError) as caught:
                                 await method()
                             self.assertEqual(caught.exception.should_reconnect, status == 503)
-                            self.assertEqual(caught.exception.state, PairingState.ERROR_PUNCH_PAIRING if punch else (
-                                PairingState.ERROR_CONNECTION if status == 503 else PairingState.ERROR_INVALID_PAIRING_CODE
-                            ))
+                            self.assertEqual(
+                                caught.exception.state,
+                                PairingState.ERROR_PUNCH_PAIRING
+                                if punch
+                                else (
+                                    PairingState.ERROR_CONNECTION
+                                    if status == 503
+                                    else PairingState.ERROR_INVALID_PAIRING_CODE
+                                ),
+                            )
                     self.assertEqual(session.request.call_count, 2 if fallback else 1)
                     if fallback:
                         self.assertIn("/v2/", session.request.call_args.args[1])
@@ -199,7 +241,9 @@ class GameConnectionTests(unittest.IsolatedAsyncioTestCase):
                 with self.assertRaises(GameConnectionError) as caught:
                     await (game.send_initiate_punch_pairing() if punch else game.send_pairing_code())
             self.assertTrue(caught.exception.should_reconnect)
-            self.assertEqual(caught.exception.state, PairingState.ERROR_PUNCH_PAIRING if punch else PairingState.ERROR_CONNECTION)
+            self.assertEqual(
+                caught.exception.state, PairingState.ERROR_PUNCH_PAIRING if punch else PairingState.ERROR_CONNECTION
+            )
             self.assertIn("timed out", str(caught.exception))
 
     async def test_pairing_urls_preserve_transport_path_and_query(self):
@@ -218,13 +262,29 @@ class GameConnectionTests(unittest.IsolatedAsyncioTestCase):
                 self.assertFalse(game.requires_punch_pairing)
 
     async def test_malformed_pairing_addresses_are_rejected(self):
-        for response in (None, {}, {"pairingUrl": 123}, *({"pairingUrl": url} for url in (
-            "", "http:///no-host", "ftp://example.test", "ws://[broken", "ws://localhost:99999",
-            "ws://user:password@localhost", "ws://localhost/#fragment",
-        ))):
+        for response in (
+            None,
+            {},
+            {"pairingUrl": 123},
+            *(
+                {"pairingUrl": url}
+                for url in (
+                    "",
+                    "http:///no-host",
+                    "ftp://example.test",
+                    "ws://[broken",
+                    "ws://localhost:99999",
+                    "ws://user:password@localhost",
+                    "ws://localhost/#fragment",
+                )
+            ),
+        ):
             with self.subTest(response=response):
                 game = self.make_game(JustDanceGameV2, pairing_method=PairingMethod.JDMO)
-                with patch("joydance.games.v2.jdmo_pairing.aiohttp.ClientSession", return_value=self.http_session(body=json.dumps(response))):
+                with patch(
+                    "joydance.games.v2.jdmo_pairing.aiohttp.ClientSession",
+                    return_value=self.http_session(body=json.dumps(response)),
+                ):
                     with self.assertRaisesRegex(GameConnectionError, "Invalid console address"):
                         await game.send_pairing_code()
 
@@ -266,8 +326,12 @@ class GameConnectionTests(unittest.IsolatedAsyncioTestCase):
         async def server(websocket):
             self.assertEqual(websocket.subprotocol, "v2.phonescoring.jd.ubisoft.com")
             self.assertEqual(json.loads(await websocket.recv())["root"]["clientVersion"], "0.1")
-            await websocket.send(json.dumps({"__class": "JD_PhoneDataCmdHandshakeContinue", "phoneID": 2, "protocolVersion": 5}))
-            self.assertEqual(json.loads(await websocket.recv())["root"], {"__class": "JD_PhoneDataCmdSync", "phoneID": 2})
+            await websocket.send(
+                json.dumps({"__class": "JD_PhoneDataCmdHandshakeContinue", "phoneID": 2, "protocolVersion": 5})
+            )
+            self.assertEqual(
+                json.loads(await websocket.recv())["root"], {"__class": "JD_PhoneDataCmdSync", "phoneID": 2}
+            )
             await websocket.send(json.dumps({"__class": "JD_PhoneDataCmdSyncEnd", "phoneID": 2}))
             self.assertEqual(json.loads(await websocket.recv())["root"]["__class"], "JD_PhoneDataCmdSyncEnd")
             ready.set()
@@ -354,8 +418,13 @@ class GameConnectionTests(unittest.IsolatedAsyncioTestCase):
                 hello = json.loads(game.ws.send.await_args.args[0])["root"]
                 self.assertEqual(hello["clientVersion"], "0.1")
                 self.assertIn("accelAcquisitionFreqHz", hello)
-                await game.on_message(json.dumps({"__class": "JD_PhoneDataCmdHandshakeContinue", "phoneID": 7, "protocolVersion": 5}))
-                self.assertEqual(json.loads(game.ws.send.await_args.args[0])["root"], {"__class": "JD_PhoneDataCmdSync", "phoneID": 7})
+                await game.on_message(
+                    json.dumps({"__class": "JD_PhoneDataCmdHandshakeContinue", "phoneID": 7, "protocolVersion": 5})
+                )
+                self.assertEqual(
+                    json.loads(game.ws.send.await_args.args[0])["root"],
+                    {"__class": "JD_PhoneDataCmdSync", "phoneID": 7},
+                )
                 for _ in range(2):
                     await game.on_message(json.dumps({"__class": "JD_PhoneDataCmdSyncEnd", "phoneID": 7}))
                 self.assertTrue(game.is_connected)
@@ -371,7 +440,11 @@ class GameConnectionTests(unittest.IsolatedAsyncioTestCase):
                 manager = MagicMock()
                 manager.__aenter__.return_value = websocket
                 manager.__aexit__.return_value = False
-                game.pairing_url = "wss://127.0.0.1:8080/smartphone" if game_class is JustDanceGameV2 else "ws://127.0.0.1:8080/smartphone"
+                game.pairing_url = (
+                    "wss://127.0.0.1:8080/smartphone"
+                    if game_class is JustDanceGameV2
+                    else "ws://127.0.0.1:8080/smartphone"
+                )
                 with (
                     patch(game_class.__module__ + ".connect", return_value=manager) as connect,
                     patch("joydance.games.justdance_abstract.JD_HANDSHAKE_TIMEOUT", 0.03),
@@ -412,7 +485,9 @@ class GameConnectionTests(unittest.IsolatedAsyncioTestCase):
         with patch("joydance.games.justdance_abstract.JD_HANDSHAKE_TIMEOUT", 0.03):
             with self.assertRaisesRegex(GameConnectionError, "handshake"):
                 await asyncio.wait_for(game.run_connection_tasks(), 1)
-        self.assertEqual(json.loads(game.ws.send.await_args.args[0])["root"], {"__class": "JD_PhoneDataCmdSync", "phoneID": 7})
+        self.assertEqual(
+            json.loads(game.ws.send.await_args.args[0])["root"], {"__class": "JD_PhoneDataCmdSync", "phoneID": 7}
+        )
         self.assertFalse(game.is_connected)
 
     async def test_game_rejections_stop_retries_and_keep_the_reason(self):
@@ -503,8 +578,10 @@ class GameConnectionTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_safe_debug_keeps_close_codes_and_omits_server_reasons(self):
         game = self.make_game(JustDanceGameV1)
-        with (patch.object(logging_utils, "_safe_formatter", object()),
-              patch("joydance.games.justdance_abstract.logger") as logger):
+        with (
+            patch.object(logging_utils, "_safe_formatter", object()),
+            patch("joydance.games.justdance_abstract.logger") as logger,
+        ):
             await game._handle_connection_error(ConnectionClosed(Close(4004, "private rejection reason"), None))
             await game._handle_connection_error(ConnectionClosed(None, Close(1011, "keepalive ping timeout")))
 
@@ -538,7 +615,9 @@ class GameConnectionTests(unittest.IsolatedAsyncioTestCase):
         ):
             with self.subTest(method=method, status=status):
                 game = self.make_game(JustDanceGameV2)
-                with patch("joydance.games.v2.pairing.aiohttp.ClientSession", return_value=self.http_session(status=status)):
+                with patch(
+                    "joydance.games.v2.pairing.aiohttp.ClientSession", return_value=self.http_session(status=status)
+                ):
                     with self.assertRaises(GameConnectionError) as caught:
                         await getattr(game, method)()
                 await game._handle_connection_error(caught.exception)
@@ -554,7 +633,10 @@ class GameConnectionTests(unittest.IsolatedAsyncioTestCase):
         ):
             with self.subTest(method=method):
                 game = self.make_game(JustDanceGameV2)
-                with patch("joydance.games.v2.pairing.aiohttp.ClientSession", return_value=self.http_session(json_body=response)) as factory:
+                with patch(
+                    "joydance.games.v2.pairing.aiohttp.ClientSession",
+                    return_value=self.http_session(json_body=response),
+                ) as factory:
                     await getattr(game, method)()
                 self.assertEqual(factory.call_args.kwargs["timeout"].total, JD_SERVICE_TIMEOUT)
 
@@ -587,7 +669,11 @@ class GameConnectionTests(unittest.IsolatedAsyncioTestCase):
 
                     with patch.object(websocket.protocol, "send_frame", side_effect=reply):
                         await websocket.recv()
-                        await websocket.send(json.dumps({"__class": "JD_PhoneDataCmdHandshakeContinue", "phoneID": 1, "protocolVersion": 5}))
+                        await websocket.send(
+                            json.dumps(
+                                {"__class": "JD_PhoneDataCmdHandshakeContinue", "phoneID": 1, "protocolVersion": 5}
+                            )
+                        )
                         await websocket.recv()
                         await websocket.send(json.dumps({"__class": "JD_PhoneDataCmdSyncEnd", "phoneID": 1}))
                         await websocket.recv()
@@ -599,7 +685,9 @@ class GameConnectionTests(unittest.IsolatedAsyncioTestCase):
                     kwargs.update(ping_interval=0.02, ping_timeout=0.3, close_timeout=0.02)
                     return websocket_connect(uri, **kwargs)
 
-                async with serve(server, "127.0.0.1", 0, subprotocols=[f"{protocol}.phonescoring.jd.ubisoft.com"], close_timeout=0.05) as listener:
+                async with serve(
+                    server, "127.0.0.1", 0, subprotocols=[f"{protocol}.phonescoring.jd.ubisoft.com"], close_timeout=0.05
+                ) as listener:
                     game.pairing_url = f"ws://127.0.0.1:{listener.sockets[0].getsockname()[1]}/smartphone"
                     with patch(game_class.__module__ + ".connect", side_effect=connect_fast):
                         task = asyncio.create_task(game.connect_ws())
@@ -621,7 +709,9 @@ class GameConnectionTests(unittest.IsolatedAsyncioTestCase):
         async def server(websocket):
             hello = json.loads(await websocket.recv())["root"]
             self.assertEqual(hello["clientVersion"], "0.1")
-            await websocket.send(json.dumps({"__class": "JD_PhoneDataCmdHandshakeContinue", "phoneID": 1, "protocolVersion": 3}))
+            await websocket.send(
+                json.dumps({"__class": "JD_PhoneDataCmdHandshakeContinue", "phoneID": 1, "protocolVersion": 3})
+            )
             self.assertEqual(json.loads(await websocket.recv())["root"]["__class"], "JD_PhoneDataCmdSync")
             await websocket.send(json.dumps({"__class": "JD_PhoneDataCmdSyncEnd", "phoneID": 1}))
             await websocket.recv()
@@ -636,7 +726,9 @@ class GameConnectionTests(unittest.IsolatedAsyncioTestCase):
             kwargs.update(ping_interval=0.02, ping_timeout=0.03, close_timeout=0.02)
             return websocket_connect(uri, **kwargs)
 
-        async with serve(server, "127.0.0.1", 0, subprotocols=["v1.phonescoring.jd.ubisoft.com"], close_timeout=0.05) as listener:
+        async with serve(
+            server, "127.0.0.1", 0, subprotocols=["v1.phonescoring.jd.ubisoft.com"], close_timeout=0.05
+        ) as listener:
             game.pairing_url = f"ws://127.0.0.1:{listener.sockets[0].getsockname()[1]}/smartphone"
             with patch("joydance.games.v1.game.connect", side_effect=connect_fast):
                 task = asyncio.create_task(game.connect_ws())

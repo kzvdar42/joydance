@@ -81,12 +81,12 @@ class JustDanceGameV2(JustDanceGameAbstract):
             self._takeover_hold_enabled = False
             self._confirm_hold_started_at = None
         elif message_class in {
-            "InputSetup_ConsoleCommandData", "EnableCarousel_ConsoleCommandData",
+            "InputSetup_ConsoleCommandData",
+            "EnableCarousel_ConsoleCommandData",
             "JD_EnableAccelValuesSending_ConsoleCommandData",
         } or (
-            message_class == "JD_PhoneUiSetupData" and (
-                isinstance(message.get("setupData"), dict) or isinstance(message.get("inputSetup"), dict)
-            )
+            message_class == "JD_PhoneUiSetupData"
+            and (isinstance(message.get("setupData"), dict) or isinstance(message.get("inputSetup"), dict))
         ):
             self._confirm_hold_started_at = None
         if message_class == "JD_InputCollectionPhoneData":
@@ -102,7 +102,8 @@ class JustDanceGameV2(JustDanceGameAbstract):
         elif cmd == Command.ACCEPT:
             self._confirm_hold_started_at = time.monotonic()
         elif (
-            cmd is None and self._confirm_hold_started_at is not None
+            cmd is None
+            and self._confirm_hold_started_at is not None
             and time.monotonic() - self._confirm_hold_started_at >= V2_TAKEOVER_HOLD_DURATION
         ):
             # Require another press before this hold can trigger again.
@@ -119,7 +120,9 @@ class JustDanceGameV2(JustDanceGameAbstract):
             navigation = message["navigationBar"]
             navigation = navigation if isinstance(navigation, list) else []
             back = navigation[0] if navigation else None
-            state.shortcut_commands[Command.BACK] = self._parse_command(back.get("command")) if isinstance(back, dict) else None
+            state.shortcut_commands[Command.BACK] = (
+                self._parse_command(back.get("command")) if isinstance(back, dict) else None
+            )
             if back is not None:
                 state.shortcuts.add(Command.BACK)
             items.extend(navigation[1:])
@@ -134,7 +137,7 @@ class JustDanceGameV2(JustDanceGameAbstract):
                 continue
             try:
                 cmd = Command(identifier)
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 logger.warning("Unknown V2 shortcut: %s", identifier)
                 continue
             state.shortcuts.add(cmd)
@@ -160,16 +163,23 @@ class JustDanceGameV2(JustDanceGameAbstract):
             action = actions[0] if isinstance(actions, list) and actions else None
             if action is None:
                 action = button
-            state.button_commands[cmd] = self._parse_command(action.get("command")) if isinstance(action, dict) else None
+            state.button_commands[cmd] = (
+                self._parse_command(action.get("command")) if isinstance(action, dict) else None
+            )
 
         tutorial = setup.get("ftueSetup")
         if isinstance(tutorial, dict) and logger.isEnabledFor(logging.DEBUG):
             logger.debug(
                 "%s: V2 phone tutorial step=%s layer=%s has_input_setup=%s "
                 "input_enabled=%s carousel_enabled=%s shortcuts_enabled=%s shortcuts=%s",
-                self.controller.serial, tutorial.get("currentStep"), self._active_ui_layer.name,
-                isinstance(message.get("inputSetup"), dict), state.enabled, state.carousel_enabled,
-                self.is_shortcuts_allowed, sorted(cmd.name for cmd in state.shortcuts),
+                self.controller.serial,
+                tutorial.get("currentStep"),
+                self._active_ui_layer.name,
+                isinstance(message.get("inputSetup"), dict),
+                state.enabled,
+                state.carousel_enabled,
+                self.is_shortcuts_allowed,
+                sorted(cmd.name for cmd in state.shortcuts),
             )
 
     def _parse_input_collection(self, message):
@@ -203,13 +213,18 @@ class JustDanceGameV2(JustDanceGameAbstract):
                 logger.debug("%s: Found matching JDMO game at %s", self.controller.serial, address)
                 return
         self.pairing_url, self.tls_certificate, self.requires_punch_pairing = await pairing.resolve_pairing_code(
-            pairing_method=self.pairing_method, pairing_code=self.pairing_code, headers=self.headers,
+            pairing_method=self.pairing_method,
+            pairing_code=self.pairing_code,
+            headers=self.headers,
         )
 
     async def send_initiate_punch_pairing(self):
         await pairing.send_initiate_punch_pairing(
-            pairing_method=self.pairing_method, pairing_code=self.pairing_code, headers=self.headers,
-            host_ip_addr=self.host_ip_addr, host_port=self.host_port,
+            pairing_method=self.pairing_method,
+            pairing_code=self.pairing_code,
+            headers=self.headers,
+            host_ip_addr=self.host_ip_addr,
+            host_port=self.host_port,
         )
 
     async def connect_ws(self):
@@ -237,7 +252,10 @@ class JustDanceGameV2(JustDanceGameAbstract):
             subprotocol = WS_SUBPROTOCOLS[WsSubprotocolVersion.V2]
             logger.debug(
                 "%s: V2 connecting to %s with subprotocol %s, server_hostname: %s",
-                self.controller.serial, self.pairing_url, subprotocol, private_log_value(server_hostname),
+                self.controller.serial,
+                self.pairing_url,
+                subprotocol,
+                private_log_value(server_hostname),
             )
             async with connect(
                 self.pairing_url,
@@ -268,27 +286,19 @@ class JustDanceGameV2(JustDanceGameAbstract):
             self.should_reconnect = True
 
             if self.console_ip_addr:
-                await self.on_state_changed(
-                    {"state": PairingState.CONNECTING.value}
-                )
+                await self.on_state_changed({"state": PairingState.CONNECTING.value})
                 self.pairing_url = f"wss://{self.console_ip_addr}:8080/smartphone"
             else:
                 if self.pairing_method != PairingMethod.JDMO:
-                    await self.on_state_changed(
-                        {"state": PairingState.GETTING_TOKEN.value}
-                    )
+                    await self.on_state_changed({"state": PairingState.GETTING_TOKEN.value})
                     logger.debug("%s: V2 Getting authorization token...", self.controller.serial)
                     await self.get_access_token()
 
-                await self.on_state_changed(
-                    {"state": PairingState.PAIRING.value}
-                )
+                await self.on_state_changed({"state": PairingState.PAIRING.value})
                 logger.debug("%s: V2 Sending pairing code...", self.controller.serial)
                 await self.send_pairing_code()
 
-                await self.on_state_changed(
-                    {"state": PairingState.CONNECTING.value}
-                )
+                await self.on_state_changed({"state": PairingState.CONNECTING.value})
                 logger.debug("%s: V2 Connecting with console...", self.controller.serial)
                 if self.requires_punch_pairing:
                     await self.hole_punching(on_listening=self.send_initiate_punch_pairing)

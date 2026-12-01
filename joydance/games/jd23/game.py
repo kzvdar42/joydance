@@ -1,4 +1,5 @@
 """JD23+ hand-device controller protocol (Harbour/QUIC)."""
+
 import asyncio
 import ipaddress
 import json
@@ -74,35 +75,47 @@ class JustDanceGame2023(JustDanceGameAbstract):
                 if type(port) is not int or not 1 <= port <= 65535:
                     raise ValueError("Invalid port")
             except (TypeError, ValueError) as error:
-                raise GameConnectionError("Invalid JD23+ console endpoint in pairing response.",
-                                          PairingState.ERROR_CONNECTION, should_reconnect=False) from error
+                raise GameConnectionError(
+                    "Invalid JD23+ console endpoint in pairing response.",
+                    PairingState.ERROR_CONNECTION,
+                    should_reconnect=False,
+                ) from error
             self.console_endpoint = (str(peer), port)
             await self.on_state_changed({"state": PairingState.CONNECTING.value})
             await self.connect_ws()
-        except (KeyError, TypeError, ValueError):
-            await self._handle_connection_error(GameConnectionError(
-                "Unexpected JD23+ pairing service response.",
-                PairingState.ERROR_CONNECTION, should_reconnect=False,
-            ))
+        except KeyError, TypeError, ValueError:
+            await self._handle_connection_error(
+                GameConnectionError(
+                    "Unexpected JD23+ pairing service response.",
+                    PairingState.ERROR_CONNECTION,
+                    should_reconnect=False,
+                )
+            )
         except Exception as error:
             await self._handle_connection_error(error)
 
     async def connect_ws(self):
         configuration = QuicConfiguration(
-            is_client=True, alpn_protocols=["ubisoft.harbour.keel/1.0"],
+            is_client=True,
+            alpn_protocols=["ubisoft.harbour.keel/1.0"],
             supported_versions=[QuicProtocolVersion.VERSION_1],
             connection_id_length=16,  # Match Harbour; JD26 ignores the default eight-byte IDs.
             cipher_suites=[CipherSuite.TLS_AES_128_GCM_SHA256, CipherSuite.TLS_AES_256_GCM_SHA384],
-            verify_mode=ssl.CERT_REQUIRED, cadata=ROOT_CA, idle_timeout=300,
+            verify_mode=ssl.CERT_REQUIRED,
+            cadata=ROOT_CA,
+            idle_timeout=300,
         )
-        async with connect(*self.console_endpoint, configuration=configuration,
-                           create_protocol=HarbourProtocol, wait_connected=False) as protocol:
+        async with connect(
+            *self.console_endpoint, configuration=configuration, create_protocol=HarbourProtocol, wait_connected=False
+        ) as protocol:
             protocol.transmit()
             try:
                 async with asyncio.timeout(JD_SERVICE_TIMEOUT):
                     await protocol.wait_connected()
             except (ConnectionError, TimeoutError) as error:
-                raise GameConnectionError("JD23+ QUIC connection failed. Check that the console is on the same network.") from error
+                raise GameConnectionError(
+                    "JD23+ QUIC connection failed. Check that the console is on the same network."
+                ) from error
             reader, writer = await protocol.create_stream()
             connection = HarbourConnection(protocol, reader, writer)
             self.ws = connection
@@ -130,8 +143,11 @@ class JustDanceGame2023(JustDanceGameAbstract):
                 not self.is_input_allowed or self._on_hold or self.should_start_accelerometer
             ):
                 continue
-            packet = {"commandCategory": data.get("category", 2), "commandName": command_name,
-                      "commandParameter": command_parameter}
+            packet = {
+                "commandCategory": data.get("category", 2),
+                "commandName": command_name,
+                "commandParameter": command_parameter,
+            }
             await self.ws.send(json.dumps(packet, separators=(",", ":"), ensure_ascii=False, allow_nan=False))
             self._log_command(">>>", packet["commandCategory"], command_name, command_parameter)
             if command_name in MENU_FEEDBACK_COMMANDS:
@@ -140,22 +156,30 @@ class JustDanceGame2023(JustDanceGameAbstract):
 
     async def _trigger_menu_feedback(self, trigger):
         enabled = self.is_connected and self.controller.rumble_enabled
-        logger.debug("%s: JD23+ feedback trigger=%r rumble_enabled=%s",
-                     self.controller.serial, trigger, enabled)
+        logger.debug("%s: JD23+ feedback trigger=%r rumble_enabled=%s", self.controller.serial, trigger, enabled)
         if enabled:
             await self._stop_rumble()
             # Adapt the APK's Validate feedback using the existing short Joy-Con cue.
             self._rumble_task = asyncio.create_task(self._play_rumble(8))
 
     def _log_command(self, direction, category, name, parameter):
-        if (name == "Connect_PingBack" or (name == "Request_Ping" and self._ping_enabled)
-                or (direction == ">>>" and name == "MotionScoringData")):
+        if (
+            name == "Connect_PingBack"
+            or (name == "Request_Ping" and self._ping_enabled)
+            or (direction == ">>>" and name == "MotionScoringData")
+        ):
             return
         # Unknown payloads may contain player details, URLs or credentials.
         safe_parameter = parameter if isinstance(parameter, str) and parameter in SAFE_LOG_PARAMETERS else "[redacted]"
-        logger.debug("%s: JD23+ %s category=%s command=%r parameter=%r parameter_chars=%s",
-                     self.controller.serial, direction, category, name[:128], safe_parameter,
-                     len(parameter) if isinstance(parameter, str) else 0)
+        logger.debug(
+            "%s: JD23+ %s category=%s command=%r parameter=%r parameter_chars=%s",
+            self.controller.serial,
+            direction,
+            category,
+            name[:128],
+            safe_parameter,
+            len(parameter) if isinstance(parameter, str) else 0,
+        )
 
     def _set_scoring(self, enabled):
         self._log_motion_summary(final=True)
@@ -164,8 +188,9 @@ class JustDanceGame2023(JustDanceGameAbstract):
         self.accel_data.clear()
         self.controller.set_accel_collection(enabled)
         self._motion_log_time = time.monotonic() if enabled and logger.isEnabledFor(logging.DEBUG) else None
-        logger.debug("%s: JD23+ scoring enabled=%s session=%s",
-                     self.controller.serial, enabled, self._scoring_session_id)
+        logger.debug(
+            "%s: JD23+ scoring enabled=%s session=%s", self.controller.serial, enabled, self._scoring_session_id
+        )
 
     def _log_motion_summary(self, final=False):
         if self._motion_log_time is None:
@@ -174,12 +199,18 @@ class JustDanceGame2023(JustDanceGameAbstract):
         elapsed = now - self._motion_log_time
         if not final and elapsed < 1:
             return
-        logger.debug("%s: JD23+ motion session=%s interval=%.3fs batches=%s samples=%s "
-                     "samples_per_s=%.1f empty_frames=%s final=%s",
-                     self.controller.serial, self._scoring_session_id, elapsed,
-                     self._motion_batches, self._motion_samples,
-                     self._motion_samples / elapsed if elapsed > 0 else 0,
-                     self._motion_empty_frames, final)
+        logger.debug(
+            "%s: JD23+ motion session=%s interval=%.3fs batches=%s samples=%s "
+            "samples_per_s=%.1f empty_frames=%s final=%s",
+            self.controller.serial,
+            self._scoring_session_id,
+            elapsed,
+            self._motion_batches,
+            self._motion_samples,
+            self._motion_samples / elapsed if elapsed > 0 else 0,
+            self._motion_empty_frames,
+            final,
+        )
         self._motion_log_time = None if final else now
         self._motion_batches = self._motion_samples = self._motion_empty_frames = 0
 
@@ -202,16 +233,24 @@ class JustDanceGame2023(JustDanceGameAbstract):
             if name == "Connect_HandshakeBackFromServer":
                 if param not in ("", "0"):
                     raise GameConnectionError("Unsupported JD23+ handshake version.", should_reconnect=False)
-                await self.send_message("Connect_HandshakeOKFromClient", {
-                    # This wire field is the UI's UserName, not a Ubisoft profile ID.
-                    "category": 0, "parameter": "userId=[Unknown Player]platform=[Android]",
-                })
+                await self.send_message(
+                    "Connect_HandshakeOKFromClient",
+                    {
+                        # This wire field is the UI's UserName, not a Ubisoft profile ID.
+                        "category": 0,
+                        "parameter": "userId=[Unknown Player]platform=[Android]",
+                    },
+                )
                 self._handshake_sent = True
             elif name in {"Connect_HandshakeOKFromServerAsMainPlayer", "Connect_HandshakeOKFromServerAsGuest"}:
                 if not self._handshake_sent:
                     raise GameConnectionError("Unexpected JD23+ handshake acknowledgement.", should_reconnect=False)
                 fields = re.split(r"[/|]", param)
-                if len(fields) < 3 or fields[1].lower() not in {"true", "false"} or fields[2] not in {"0", "1", "HandDevice", "Camera"}:
+                if (
+                    len(fields) < 3
+                    or fields[1].lower() not in {"true", "false"}
+                    or fields[2] not in {"0", "1", "HandDevice", "Camera"}
+                ):
                     raise GameConnectionError("Invalid JD23+ player acknowledgement.", should_reconnect=False)
                 self._is_main_player = name.endswith("AsMainPlayer")
                 if len(fields) > 3 and fields[3] not in {"0", "1", "2", "3", "4", "5"}:
@@ -225,16 +264,24 @@ class JustDanceGame2023(JustDanceGameAbstract):
                 self._set_scoring(fields[1].lower() == "true" and not camera)
                 await self._stop_connecting_led()
                 await self.controller.set_player_led(player_id, flash=True)
-                await self.on_state_changed({"state": PairingState.CONNECTED.value, "error_details": None,
-                                             "player_name": fields[0], "player_id": player_id,
-                                             "is_main_player": self._is_main_player})
+                await self.on_state_changed(
+                    {
+                        "state": PairingState.CONNECTED.value,
+                        "error_details": None,
+                        "player_name": fields[0],
+                        "player_id": player_id,
+                        "is_main_player": self._is_main_player,
+                    }
+                )
                 if first_acknowledgement:
                     await self._trigger_menu_feedback("ConnectionAcknowledged")
                 if camera:
                     await self._choose_hand_device()
             elif name in {"Connect_DeviceConnectionRefusal", "Connect_PlayerRemovalFromFullGroup"}:
-                raise GameConnectionError(f"JD23+ refused or removed this controller: {param[:120] or 'no reason supplied'}.",
-                                          should_reconnect=False)
+                raise GameConnectionError(
+                    f"JD23+ refused or removed this controller: {param[:120] or 'no reason supplied'}.",
+                    should_reconnect=False,
+                )
         elif category == 1:
             enabled = param == "true"
             if name == "Request_Ping":
@@ -252,14 +299,20 @@ class JustDanceGame2023(JustDanceGameAbstract):
             elif name == "Request_OnHold":
                 self._discard_buttons()
                 self._on_hold = enabled
-            elif name in {"Request_EnableScaShortcutButton", "Request_EnableScaShortcutButtonOnMasterOnly", "Request_DisableScaShortcutButton"}:
+            elif name in {
+                "Request_EnableScaShortcutButton",
+                "Request_EnableScaShortcutButtonOnMasterOnly",
+                "Request_DisableScaShortcutButton",
+            }:
                 self._discard_buttons()
                 shortcut = param
                 if param.isdigit() and int(param) < len(SHORTCUTS):
                     shortcut = list(SHORTCUTS)[int(param)]
                 if shortcut in SHORTCUTS:
                     cmd = SHORTCUTS[shortcut][0]
-                    if name == "Request_DisableScaShortcutButton" or (name.endswith("OnMasterOnly") and not self._is_main_player):
+                    if name == "Request_DisableScaShortcutButton" or (
+                        name.endswith("OnMasterOnly") and not self._is_main_player
+                    ):
                         self.available_shortcuts.discard(cmd)
                     else:
                         self.available_shortcuts.add(cmd)
@@ -267,8 +320,10 @@ class JustDanceGame2023(JustDanceGameAbstract):
             elif name in {"EnableScoringSelection ", "DisableCameraScoring"}:
                 await self._choose_hand_device()
             elif name == "CalibrateCameraScoring ":
-                raise GameConnectionError("JoyDance supports hand-device scoring. Select a controller instead of camera scoring on the console.",
-                                          should_reconnect=False)
+                raise GameConnectionError(
+                    "JoyDance supports hand-device scoring. Select a controller instead of camera scoring on the console.",
+                    should_reconnect=False,
+                )
             elif name == "GameplayQuitRequest":
                 self._set_scoring(False)
         await self.on_game_message(message)
@@ -312,19 +367,31 @@ class JustDanceGame2023(JustDanceGameAbstract):
             self._motion_empty_frames += 1
         for offset in range(0, len(samples), 10):
             vectors = []
-            for sample in samples[offset:offset + 10]:
+            for sample in samples[offset : offset + 10]:
                 if len(sample) != 3 or not all(math.isfinite(value) for value in sample):
                     raise ValueError("Invalid controller accelerometer sample.")
                 vectors.append(dict(zip(("x", "y", "z"), sample)))
             if not self.should_start_accelerometer or generation != self._scoring_session_id:
                 return
-            sent = await self.send_message("MotionScoringData", {"category": 3, "parameter": json.dumps(
-                {"AccelerometerData": vectors}, separators=(",", ":"), allow_nan=False,
-            )})
+            sent = await self.send_message(
+                "MotionScoringData",
+                {
+                    "category": 3,
+                    "parameter": json.dumps(
+                        {"AccelerometerData": vectors},
+                        separators=(",", ":"),
+                        allow_nan=False,
+                    ),
+                },
+            )
             if sent:
                 if generation != self._scoring_session_id:
-                    logger.debug("%s: JD23+ motion session=%s completed_after_stop batches=1 samples=%s",
-                                 self.controller.serial, generation, len(vectors))
+                    logger.debug(
+                        "%s: JD23+ motion session=%s completed_after_stop batches=1 samples=%s",
+                        self.controller.serial,
+                        generation,
+                        len(vectors),
+                    )
                 elif self._motion_log_time is not None:
                     self._motion_batches += 1
                     self._motion_samples += len(vectors)

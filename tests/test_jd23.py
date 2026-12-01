@@ -57,19 +57,27 @@ class JD23ConfigTests(unittest.TestCase):
 
 class JD23AuthTests(unittest.IsolatedAsyncioTestCase):
     def test_token_matches_frozen_apk_model_fixture(self):
-        with (patch("joydance.games.jd23.auth.SDK_APPLICATION_ID", "11111111-2222-3333-4444-555555555555"),
-              patch("joydance.games.jd23.auth.SDK_SIGNING_KEY", b"synthetic-key")):
-            self.assertEqual(mobile_token("00112233-4455-6677-8899-aabbccddeeff", 1793318400, 0),
-                             "UbiMobile_v2 t=MDAxMTIyMzMtNDQ1NS02Njc3LTg4OTktYWFiYmNjZGRlZWZmOlpFakhhTHRTdldsVDBqUXNwOWdOZEVaNllWZzZSSmwvd0lYRmtwSmRnZU09OjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NTpSM1ZsYzNSZmFFNTZjR2RoOk1qQXlOaTB4TUMwek1GUXdNRG93TUZvPQ==")
+        with (
+            patch("joydance.games.jd23.auth.SDK_APPLICATION_ID", "11111111-2222-3333-4444-555555555555"),
+            patch("joydance.games.jd23.auth.SDK_SIGNING_KEY", b"synthetic-key"),
+        ):
+            self.assertEqual(
+                mobile_token("00112233-4455-6677-8899-aabbccddeeff", 1793318400, 0),
+                "UbiMobile_v2 t=MDAxMTIyMzMtNDQ1NS02Njc3LTg4OTktYWFiYmNjZGRlZWZmOlpFakhhTHRTdldsVDBqUXNwOWdOZEVaNllWZzZSSmwvd0lYRmtwSmRnZU09OjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NTpSM1ZsYzNSZmFFNTZjR2RoOk1qQXlOaTB4TUMwek1GUXdNRG93TUZvPQ==",
+            )
 
     def test_efds_envelope_matches_long_scrambled_reference_fixture(self):
         with patch("joydance.games.jd23.auth.EFDS_BUILD_KEY", bytes(range(32))):
-            self.assertEqual(efds_ticket("X" * 100, b"12345678", 1793318400),
-                             "Efds_v1 xddcjhmxbTpAwOALbj2EyJU6zyxL+1RaMLVnolksSiO7jnFiCLr7OSR+vFd8AXQXmcLu7d70rLjWs0ykWsUwk68XUVtK4GpCX484h68aLscTSx1DpDSCsdL9Sovs0rVK9FsZ64rJER7pe49nDKeC5yAdsFOgw20xMjM0NTY3OIiQmKDCU2bA")
+            self.assertEqual(
+                efds_ticket("X" * 100, b"12345678", 1793318400),
+                "Efds_v1 xddcjhmxbTpAwOALbj2EyJU6zyxL+1RaMLVnolksSiO7jnFiCLr7OSR+vFd8AXQXmcLu7d70rLjWs0ykWsUwk68XUVtK4GpCX484h68aLscTSx1DpDSCsdL9Sovs0rVK9FsZ64rJER7pe49nDKeC5yAdsFOgw20xMjM0NTY3OIiQmKDCU2bA",
+            )
 
     def test_efds_uses_runtime_observed_build_config_instead_of_sdk_fallback(self):
-        self.assertEqual(hashlib.sha256(EFDS_BUILD_KEY).hexdigest(),
-                         "8f109a7499201e336c1366c8ec2547962be43801345c07d2c9877856af1f36d0")
+        self.assertEqual(
+            hashlib.sha256(EFDS_BUILD_KEY).hexdigest(),
+            "8f109a7499201e336c1366c8ec2547962be43801345c07d2c9877856af1f36d0",
+        )
         frame = bytearray(base64.b64decode(efds_ticket("X" * 2100, b"12345678", 1793318400)[8:]))
         for index in range(len(frame) - 70, -1, -1):
             frame[index] ^= (frame[index + 69] << 5) & 255
@@ -77,22 +85,34 @@ class JD23AuthTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(struct.unpack_from(">I", frame, 8)[0], 2107)
 
     def test_server_info_requires_authenticated_service_domains_and_https(self):
-        for url in ("http://prod.just-dance.com", "https://prod.just-dance.com.evil.example",
-                    "https://user:pass@prod.just-dance.com", "https://127.0.0.1", "https://prod.just-dance.com?token=x"):
+        for url in (
+            "http://prod.just-dance.com",
+            "https://prod.just-dance.com.evil.example",
+            "https://user:pass@prod.just-dance.com",
+            "https://127.0.0.1",
+            "https://prod.just-dance.com?token=x",
+        ):
             with self.subTest(url=url), self.assertRaises(ValueError):
                 server_info_url({"parameters": [{"name": "ServerInfo", "fields": {"url": url}}]})
-        self.assertEqual(server_info_url({"parameters": [{"name": "ServerInfo", "fields": {"url": "https://prod.just-dance.com/"}}]}),
-                         "https://prod.just-dance.com")
+        self.assertEqual(
+            server_info_url(
+                {"parameters": [{"name": "ServerInfo", "fields": {"url": "https://prod.just-dance.com/"}}]}
+            ),
+            "https://prod.just-dance.com",
+        )
 
     async def test_bootstrap_order_ticket_boundaries_and_no_mobile_registration(self):
         pairing = JD23Pairing()
         self.assertNotEqual(pairing.user_id, JD23Pairing().user_id)
-        replies = [dict(ticket="synthetic-ticket", sessionId=IDS[0], spaceId=IDS[1], profileId=IDS[2]),
-                   {"populations": [{"subject": "us_staging", "name": "prod"}]},
-                   {"parameters": {"us-staging": {"fields": {"spaceId": IDS[2]}}}},
-                   {"populations": [{"subject": "environment", "name": "prod"}]},
-                   {"parameters": {"ServerInfo": {"fields": {"url": "https://prod-next.just-dance.com"}}}},
-                   {}, {"deviceIP": "192.168.1.3", "devicePort": 1234}]
+        replies = [
+            dict(ticket="synthetic-ticket", sessionId=IDS[0], spaceId=IDS[1], profileId=IDS[2]),
+            {"populations": [{"subject": "us_staging", "name": "prod"}]},
+            {"parameters": {"us-staging": {"fields": {"spaceId": IDS[2]}}}},
+            {"populations": [{"subject": "environment", "name": "prod"}]},
+            {"parameters": {"ServerInfo": {"fields": {"url": "https://prod-next.just-dance.com"}}}},
+            {},
+            {"deviceIP": "192.168.1.3", "devicePort": 1234},
+        ]
         requests = []
         session = MagicMock()
         session.__aenter__.return_value = session
@@ -109,8 +129,10 @@ class JD23AuthTests(unittest.IsolatedAsyncioTestCase):
         on_pairing = AsyncMock()
         with patch("joydance.games.jd23.auth.aiohttp.ClientSession", return_value=session) as client_session:
             result = await pairing.pair("ABCD1234", on_pairing)
-        self.assertEqual(client_session.call_args.kwargs["headers"]["User-Agent"],
-                         "UbiServices_SDK_Unity_2024.Release.18_ANDROID64_dynamic")
+        self.assertEqual(
+            client_session.call_args.kwargs["headers"]["User-Agent"],
+            "UbiServices_SDK_Unity_2024.Release.18_ANDROID64_dynamic",
+        )
         self.assertEqual(result["deviceIP"], "192.168.1.3")
         self.assertEqual([m for m, _, _ in requests], ["POST", "PUT", "GET", "PUT", "GET", "POST", "GET"])
         self.assertTrue(requests[0][1].endswith("/v3/profiles/sessions"))
@@ -119,7 +141,9 @@ class JD23AuthTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(requests[1][2]["headers"]["Authorization"], "Ubi_v1 t=synthetic-ticket")
         self.assertTrue(requests[1][1].endswith("/v1/profiles/me/populations/data"))
         self.assertEqual(requests[1][2]["json"]["spaceId"], IDS[1])
-        self.assertEqual(requests[1][2]["json"]["data"], {"environment": "main_27.0.0-418218_Android_Final_logical-chain_260923"})
+        self.assertEqual(
+            requests[1][2]["json"]["data"], {"environment": "main_27.0.0-418218_Android_Final_logical-chain_260923"}
+        )
         self.assertEqual(requests[2][2]["params"], {"parameterGroups": "us-staging"})
         self.assertEqual(requests[2][2]["headers"]["Ubi-Populations"], "us_staging.prod")
         self.assertEqual(requests[3][2]["json"]["spaceId"], IDS[2])
@@ -135,8 +159,14 @@ class JD23AuthTests(unittest.IsolatedAsyncioTestCase):
         on_pairing.assert_awaited_once()
 
     async def test_population_header_rejects_malformed_or_injected_assignments(self):
-        for assignments in (None, [], {}, [{}], [{"subject": "us_staging", "name": "prod\r\nAuthorization: secret"}],
-                            [{"subject": "us_staging", "name": "prod"}] * 33):
+        for assignments in (
+            None,
+            [],
+            {},
+            [{}],
+            [{"subject": "us_staging", "name": "prod\r\nAuthorization: secret"}],
+            [{"subject": "us_staging", "name": "prod"}] * 33,
+        ):
             pairing = JD23Pairing()
             pairing._request = AsyncMock(return_value={"populations": assignments})
             headers, populations = {"Ubi-Populations": "existing.prod"}, {"existing": "prod"}
@@ -153,14 +183,25 @@ class JD23AuthTests(unittest.IsolatedAsyncioTestCase):
             (503, "EFDS session creation", False, True, PairingState.ERROR_CONNECTION),
         ):
             session, response = MagicMock(), MagicMock(status=status)
-            response.content.read = AsyncMock(return_value=json.dumps({
-                "errorCode": 4000, "message": "secret-ticket", "errorContext": "secret-code",
-            }).encode())
+            response.content.read = AsyncMock(
+                return_value=json.dumps(
+                    {
+                        "errorCode": 4000,
+                        "message": "secret-ticket",
+                        "errorContext": "secret-code",
+                    }
+                ).encode()
+            )
             response.__aenter__.return_value = response
             session.request.return_value = response
             with self.subTest(status=status), self.assertRaises(GameConnectionError) as caught:
-                await JD23Pairing()._request(session, "GET", "https://prod.just-dance.com?code=secret-code",
-                                             stage=stage, code_request=code_request)
+                await JD23Pairing()._request(
+                    session,
+                    "GET",
+                    "https://prod.just-dance.com?code=secret-code",
+                    stage=stage,
+                    code_request=code_request,
+                )
             self.assertEqual(caught.exception.state, state)
             self.assertEqual(caught.exception.should_reconnect, retry)
             self.assertNotIn("secret", str(caught.exception))
@@ -171,12 +212,20 @@ class JD23AuthTests(unittest.IsolatedAsyncioTestCase):
             response.json.assert_not_called()
 
     async def test_unreadable_or_unsafe_error_details_preserve_http_failure(self):
-        for body in (b"<html>Forbidden</html>", b'{"errorCode":', b"[]",
-                     b'{"errorCode":"secret-ticket"}', b'{"errorCode":true}',
-                     b'{"errorCode":9999999}', TimeoutError(), aiohttp.ClientPayloadError()):
+        for body in (
+            b"<html>Forbidden</html>",
+            b'{"errorCode":',
+            b"[]",
+            b'{"errorCode":"secret-ticket"}',
+            b'{"errorCode":true}',
+            b'{"errorCode":9999999}',
+            TimeoutError(),
+            aiohttp.ClientPayloadError(),
+        ):
             session, response = MagicMock(), MagicMock(status=403)
-            response.content.read = AsyncMock(**({"side_effect": body} if isinstance(body, Exception)
-                                                else {"return_value": body}))
+            response.content.read = AsyncMock(
+                **({"side_effect": body} if isinstance(body, Exception) else {"return_value": body})
+            )
             response.__aenter__.return_value = response
             session.request.return_value = response
             with self.subTest(body=body), self.assertRaises(GameConnectionError) as caught:
@@ -223,13 +272,22 @@ class HarbourFrameTests(unittest.IsolatedAsyncioTestCase):
 
 class JD23GameTests(unittest.IsolatedAsyncioTestCase):
     def make_game(self):
-        controller = SimpleNamespace(serial="controller-test", is_connected=Mock(return_value=True),
-                                     set_accel_collection=Mock(), set_player_led=AsyncMock(),
-                                     animate_connecting_led=AsyncMock(), get_latest_command=Mock(return_value=None),
-                                     get_joystick_command=Mock(return_value=None), get_accel_events=Mock(return_value=[]),
-                                     available_shortcuts=set(), rumble_enabled=True,
-                                     handle_rumble_on_sound_index=AsyncMock())
-        game = JustDanceGame2023(controller, pairing_code="ABCD1234", on_state_changed=AsyncMock(), on_game_message=AsyncMock())
+        controller = SimpleNamespace(
+            serial="controller-test",
+            is_connected=Mock(return_value=True),
+            set_accel_collection=Mock(),
+            set_player_led=AsyncMock(),
+            animate_connecting_led=AsyncMock(),
+            get_latest_command=Mock(return_value=None),
+            get_joystick_command=Mock(return_value=None),
+            get_accel_events=Mock(return_value=[]),
+            available_shortcuts=set(),
+            rumble_enabled=True,
+            handle_rumble_on_sound_index=AsyncMock(),
+        )
+        game = JustDanceGame2023(
+            controller, pairing_code="ABCD1234", on_state_changed=AsyncMock(), on_game_message=AsyncMock()
+        )
         game.ws = SimpleNamespace(send=AsyncMock(), state=State.OPEN, close=AsyncMock())
         game.attempt_reconnect = AsyncMock()
         self.addAsyncCleanup(game.disconnect, should_reconnect=False)
@@ -243,8 +301,12 @@ class JD23GameTests(unittest.IsolatedAsyncioTestCase):
 
     async def handshake(self, game, mode="HandDevice", enabled="false", main=True):
         await self.receive(game, "Connect_HandshakeBackFromServer", "0", 0)
-        await self.receive(game, "Connect_HandshakeOKFromServerAs" + ("MainPlayer" if main else "Guest"),
-                           f"Player/{enabled}/{mode}/1", 0)
+        await self.receive(
+            game,
+            "Connect_HandshakeOKFromServerAs" + ("MainPlayer" if main else "Guest"),
+            f"Player/{enabled}/{mode}/1",
+            0,
+        )
 
     async def test_handshake_marks_connected_only_after_server_ack_and_stops_connecting_led(self):
         game = self.make_game()
@@ -259,8 +321,11 @@ class JD23GameTests(unittest.IsolatedAsyncioTestCase):
         game.controller.set_player_led.assert_awaited_once_with(2, flash=True)
 
     async def test_incompatible_version_and_refusals_are_not_retried(self):
-        for name, param in (("Connect_HandshakeBackFromServer", "1"), ("Connect_DeviceConnectionRefusal", "GroupFull"),
-                            ("Connect_HandshakeOKFromServerAsGuest", "Invalid")):
+        for name, param in (
+            ("Connect_HandshakeBackFromServer", "1"),
+            ("Connect_DeviceConnectionRefusal", "GroupFull"),
+            ("Connect_HandshakeOKFromServerAsGuest", "Invalid"),
+        ):
             game = self.make_game()
             with self.subTest(name=name), self.assertRaises(GameConnectionError) as caught:
                 await self.receive(game, name, param, 0)
@@ -272,12 +337,21 @@ class JD23GameTests(unittest.IsolatedAsyncioTestCase):
             await self.handshake(game)
             await game._rumble_task
         game.controller.handle_rumble_on_sound_index.assert_awaited_once_with(8)
-        self.assertTrue(any("feedback trigger='ConnectionAcknowledged' rumble_enabled=True" in line for line in logs.output))
+        self.assertTrue(
+            any("feedback trigger='ConnectionAcknowledged' rumble_enabled=True" in line for line in logs.output)
+        )
         await self.receive(game, "Connect_HandshakeOKFromServerAsMainPlayer", "Player/false/HandDevice/1", 0)
         self.assertEqual(game.controller.handle_rumble_on_sound_index.await_count, 1)
-        for command in ("NavigationBack", "NavigationFullscreen", "NavigationSweat", "NavigationQuickChat",
-                        "NavigationOpenGroupBar", "NavigationChangeAvatar", "NavigationDohActivitiesBoard",
-                        "NavigationDohDecadeSelector"):
+        for command in (
+            "NavigationBack",
+            "NavigationFullscreen",
+            "NavigationSweat",
+            "NavigationQuickChat",
+            "NavigationOpenGroupBar",
+            "NavigationChangeAvatar",
+            "NavigationDohActivitiesBoard",
+            "NavigationDohDecadeSelector",
+        ):
             with self.subTest(command=command):
                 game.controller.handle_rumble_on_sound_index.reset_mock()
                 await game.send_message(command)
@@ -312,8 +386,10 @@ class JD23GameTests(unittest.IsolatedAsyncioTestCase):
         await self.receive(game, "Request_EnableNavigation", "true")
         name, data = await game.preprocess_command(Command.LEFT)
         await game.send_message(name, data)
-        self.assertEqual([p["commandName"] for p in self.sent(game)[-3:]],
-                         ["NavigationMoveStarted", "NavigationMoveDirection", "NavigationMoveEnded"])
+        self.assertEqual(
+            [p["commandName"] for p in self.sent(game)[-3:]],
+            ["NavigationMoveStarted", "NavigationMoveDirection", "NavigationMoveEnded"],
+        )
         self.assertEqual(json.loads(self.sent(game)[-2]["commandParameter"]), {"x": -1, "y": 0})
         await self.receive(game, "Request_EnableScaShortcutButtonOnMasterOnly", "QuickChat")
         self.assertFalse(game.is_command_allowed(Command.JD23_QUICK_CHAT))
@@ -379,7 +455,9 @@ class JD23GameTests(unittest.IsolatedAsyncioTestCase):
         game = self.make_game()
         await self.handshake(game, mode="Camera", enabled="true")
         self.assertFalse(game.should_start_accelerometer)
-        self.assertEqual(self.sent(game)[-1], dict(commandCategory=3, commandName="ScoringModeChange", commandParameter="0/True"))
+        self.assertEqual(
+            self.sent(game)[-1], dict(commandCategory=3, commandName="ScoringModeChange", commandParameter="0/True")
+        )
         with self.assertRaisesRegex(GameConnectionError, "hand-device"):
             await self.receive(game, "CalibrateCameraScoring ")
 
@@ -396,7 +474,9 @@ class JD23GameTests(unittest.IsolatedAsyncioTestCase):
             await asyncio.sleep(0)
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
-        self.assertEqual(self.sent(game)[-1], dict(commandCategory=0, commandName="Connect_PingBack", commandParameter="100"))
+        self.assertEqual(
+            self.sent(game)[-1], dict(commandCategory=0, commandName="Connect_PingBack", commandParameter="100")
+        )
         game._last_ping = 0
         with self.assertRaisesRegex(GameConnectionError, "heartbeats"):
             await game._heartbeat()
@@ -428,8 +508,10 @@ class JD23GameTests(unittest.IsolatedAsyncioTestCase):
         game = self.make_game()
         with (
             patch("joydance.games.jd23.game.logger.isEnabledFor", return_value=False),
-            patch("joydance.games.jd23.game.time",
-                  SimpleNamespace(monotonic=Mock(side_effect=AssertionError("debug motion timing")))),
+            patch(
+                "joydance.games.jd23.game.time",
+                SimpleNamespace(monotonic=Mock(side_effect=AssertionError("debug motion timing"))),
+            ),
         ):
             game._set_scoring(True)
             game.accel_data = [(1, 2, 3)] * 11
@@ -444,8 +526,10 @@ class JD23GameTests(unittest.IsolatedAsyncioTestCase):
     async def test_motion_logs_aggregate_successful_batches_and_report_empty_frames_and_stop(self):
         game = self.make_game()
         clock = [100.0]
-        with (patch("joydance.games.jd23.game.time", SimpleNamespace(monotonic=lambda: clock[0])),
-              self.assertLogs("joydance.games.jd23.game", level="DEBUG") as logs):
+        with (
+            patch("joydance.games.jd23.game.time", SimpleNamespace(monotonic=lambda: clock[0])),
+            self.assertLogs("joydance.games.jd23.game", level="DEBUG") as logs,
+        ):
             game._set_scoring(True)
             game.accel_data = [(98765.25, -98765.25, 0)] * 23
             await game.send_accelerometer_data(1)
@@ -462,7 +546,9 @@ class JD23GameTests(unittest.IsolatedAsyncioTestCase):
             game._set_scoring(False)
         summaries = [line for line in logs.output if "JD23+ motion" in line]
         self.assertEqual(len(summaries), 2)
-        self.assertIn("interval=1.250s batches=4 samples=30 samples_per_s=24.0 empty_frames=2 final=False", summaries[0])
+        self.assertIn(
+            "interval=1.250s batches=4 samples=30 samples_per_s=24.0 empty_frames=2 final=False", summaries[0]
+        )
         self.assertIn("interval=0.250s batches=1 samples=2", summaries[1])
         self.assertIn("final=True", summaries[1])
         self.assertNotIn("98765", "\n".join(logs.output))
@@ -471,8 +557,10 @@ class JD23GameTests(unittest.IsolatedAsyncioTestCase):
     async def test_motion_logs_zero_samples_when_empty_and_exclude_closed_or_failed_sends(self):
         game = self.make_game()
         clock = [100.0]
-        with (patch("joydance.games.jd23.game.time", SimpleNamespace(monotonic=lambda: clock[0])),
-              self.assertLogs("joydance.games.jd23.game", level="DEBUG") as logs):
+        with (
+            patch("joydance.games.jd23.game.time", SimpleNamespace(monotonic=lambda: clock[0])),
+            self.assertLogs("joydance.games.jd23.game", level="DEBUG") as logs,
+        ):
             game._set_scoring(True)
             clock[0] = 101.0
             await game.send_accelerometer_data(1)
@@ -523,8 +611,13 @@ class JD23GameTests(unittest.IsolatedAsyncioTestCase):
             self.addAsyncCleanup(result.disconnect, should_reconnect=False)
             return result
 
-        data = dict(controller_serial=game.controller.serial, pairing_method="jd23", pairing_code="abcd1234",
-                    host_ip_addr="", console_ip_addr="192.168.1.3")
+        data = dict(
+            controller_serial=game.controller.serial,
+            pairing_method="jd23",
+            pairing_code="abcd1234",
+            host_ip_addr="",
+            console_ip_addr="192.168.1.3",
+        )
         with patch.object(dance, "create_game", new=factory):
             await dance.connect_controller(app, None, data)
         result = app[app_keys.GAME_CONNECTIONS][game.controller.serial]
@@ -540,11 +633,18 @@ def certificate():
     key = ec.generate_private_key(ec.SECP256R1())
     name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "local-test-console")])
     now = datetime.now(timezone.utc)
-    cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
-            .serial_number(x509.random_serial_number()).not_valid_before(now - timedelta(days=1))
-            .not_valid_after(now + timedelta(days=1)).add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
-            .add_extension(x509.SubjectAlternativeName([x509.DNSName("local-test-console")]), critical=False)
-            .sign(key, hashes.SHA256()))
+    cert = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - timedelta(days=1))
+        .not_valid_after(now + timedelta(days=1))
+        .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+        .add_extension(x509.SubjectAlternativeName([x509.DNSName("local-test-console")]), critical=False)
+        .sign(key, hashes.SHA256())
+    )
     return key, cert
 
 
@@ -584,7 +684,10 @@ class HarbourQuicTests(unittest.IsolatedAsyncioTestCase):
                 return json.loads(payload[:-1])
 
             def send(category, name, parameter):
-                payload = json.dumps(dict(commandCategory=category, commandName=name, commandParameter=parameter)).encode() + b"\0"
+                payload = (
+                    json.dumps(dict(commandCategory=category, commandName=name, commandParameter=parameter)).encode()
+                    + b"\0"
+                )
                 writer.write(struct.pack("<H", len(payload)) + payload)
 
             try:
@@ -606,8 +709,12 @@ class HarbourQuicTests(unittest.IsolatedAsyncioTestCase):
             finally:
                 writer.close()
 
-        server = await serve("127.0.0.1", 0, configuration=config,
-                             stream_handler=lambda r, w: tasks.append(asyncio.create_task(handle(r, w))))
+        server = await serve(
+            "127.0.0.1",
+            0,
+            configuration=config,
+            stream_handler=lambda r, w: tasks.append(asyncio.create_task(handle(r, w))),
+        )
         self.addCleanup(server.close)
         game = JD23GameTests.make_game(self)
         game.ws = None
@@ -651,11 +758,18 @@ class HarbourQuicTests(unittest.IsolatedAsyncioTestCase):
                 if not received.done():
                     received.set_exception(error)
 
-        server = await serve("127.0.0.1", 0, configuration=server_config, retry=True,
-                             stream_handler=lambda r, w: tasks.append(asyncio.create_task(handle(r, w))))
+        server = await serve(
+            "127.0.0.1",
+            0,
+            configuration=server_config,
+            retry=True,
+            stream_handler=lambda r, w: tasks.append(asyncio.create_task(handle(r, w))),
+        )
         self.addCleanup(server.close)
         port = server._transport.get_extra_info("sockname")[1]
-        config = QuicConfiguration(is_client=True, alpn_protocols=["ubisoft.harbour.keel/1.0"], cadata=cert.public_bytes(Encoding.PEM))
+        config = QuicConfiguration(
+            is_client=True, alpn_protocols=["ubisoft.harbour.keel/1.0"], cadata=cert.public_bytes(Encoding.PEM)
+        )
         async with connect("127.0.0.1", port, configuration=config, create_protocol=HarbourProtocol) as protocol:
             reader, writer = await protocol.create_stream()
             connection = HarbourConnection(protocol, reader, writer)
@@ -667,7 +781,9 @@ class HarbourQuicTests(unittest.IsolatedAsyncioTestCase):
 
         # A console with the wrong CA must still be rejected despite skipping the LAN hostname.
         _, other_ca = certificate()
-        config = QuicConfiguration(is_client=True, alpn_protocols=["ubisoft.harbour.keel/1.0"], cadata=other_ca.public_bytes(Encoding.PEM))
+        config = QuicConfiguration(
+            is_client=True, alpn_protocols=["ubisoft.harbour.keel/1.0"], cadata=other_ca.public_bytes(Encoding.PEM)
+        )
         with self.assertRaises(ConnectionError):
             async with connect("127.0.0.1", port, configuration=config, create_protocol=HarbourProtocol):
                 self.fail("Untrusted console connected")

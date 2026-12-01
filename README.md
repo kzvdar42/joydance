@@ -163,6 +163,13 @@ Safe debug mode masks private details in terminal and file logs and uses labels 
 
 Run the Python tests with `uv run --locked python -m unittest discover -s tests`.
 
+Format and lint the Python files you changed.
+
+```sh
+uv run --locked --only-group style ruff format path/to/file.py
+uv run --locked --only-group style ruff check path/to/file.py
+```
+
 Build the Windows executable in `dist/` with JDNow Ubisoft sign-in support.
 
 ```sh

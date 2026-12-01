@@ -20,8 +20,13 @@ class ConfigLocationTests(unittest.TestCase):
         host = patch("joydance.config_handler.get_host_ip", return_value="192.168.1.2")
         host.start()
         self.addCleanup(host.stop)
-        self.entry = {"name": "New connection", "pairing_method": "old", "host_ip_addr": "192.168.1.2",
-                      "console_ip_addr": "192.168.1.3", "pairing_code": ""}
+        self.entry = {
+            "name": "New connection",
+            "pairing_method": "old",
+            "host_ip_addr": "192.168.1.2",
+            "console_ip_addr": "192.168.1.3",
+            "pairing_code": "",
+        }
 
     def seed(self, path, name):
         return ConfigHandler(str(path)).save_connection({**self.entry, "name": name})
@@ -35,8 +40,12 @@ class ConfigLocationTests(unittest.TestCase):
         reloaded = ConfigHandler(str(self.local))
         self.assertEqual(reloaded.get_controller_settings("left"), settings)
         self.assertEqual(reloaded.get_controller_settings("right"), defaults)
-        for invalid in (None, {"gyro_shutdown": True}, {**settings, "gyro_shutdown": "false"},
-                        {**settings, "extra": False}):
+        for invalid in (
+            None,
+            {"gyro_shutdown": True},
+            {**settings, "gyro_shutdown": "false"},
+            {**settings, "extra": False},
+        ):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 config.save_controller_settings("left", invalid)
         with patch.object(config, "save_data", return_value=False), self.assertRaises(OSError):
@@ -163,9 +172,15 @@ class ApplicationConfigPathTests(unittest.TestCase):
             source = root / "source" / "dance.py"
             elsewhere = root / "elsewhere"
             elsewhere.mkdir()
-            with (chdir(elsewhere), patch.object(sys, "frozen", False, create=True),
-                  patch("joydance.config_handler.get_datadir", return_value=str(root / "profile"))):
-                self.assertEqual(get_config_paths(str(source)), [str(source.parent / "config.cfg"), str(root / "profile" / "config.cfg")])
+            with (
+                chdir(elsewhere),
+                patch.object(sys, "frozen", False, create=True),
+                patch("joydance.config_handler.get_datadir", return_value=str(root / "profile")),
+            ):
+                self.assertEqual(
+                    get_config_paths(str(source)),
+                    [str(source.parent / "config.cfg"), str(root / "profile" / "config.cfg")],
+                )
 
     def test_frozen_run_uses_executable_folder_instead_of_bundle_or_working_directory(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -174,16 +189,31 @@ class ApplicationConfigPathTests(unittest.TestCase):
             bundle = root / "_MEI123"
             elsewhere = root / "elsewhere"
             elsewhere.mkdir()
-            with (chdir(elsewhere), patch.object(sys, "frozen", True, create=True),
-                  patch.object(sys, "executable", str(executable)), patch.object(sys, "_MEIPASS", str(bundle), create=True),
-                  patch("joydance.config_handler.get_datadir", return_value=str(root / "profile"))):
-                self.assertEqual(get_config_paths(str(bundle / "dance.py")), [str(executable.parent / "config.cfg"), str(root / "profile" / "config.cfg")])
+            with (
+                chdir(elsewhere),
+                patch.object(sys, "frozen", True, create=True),
+                patch.object(sys, "executable", str(executable)),
+                patch.object(sys, "_MEIPASS", str(bundle), create=True),
+                patch("joydance.config_handler.get_datadir", return_value=str(root / "profile")),
+            ):
+                self.assertEqual(
+                    get_config_paths(str(bundle / "dance.py")),
+                    [str(executable.parent / "config.cfg"), str(root / "profile" / "config.cfg")],
+                )
 
     def test_windows_user_directory_respects_appdata(self):
-        with tempfile.TemporaryDirectory() as directory, patch.object(sys, "platform", "win32"), patch.dict(os.environ, {"APPDATA": directory}):
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.object(sys, "platform", "win32"),
+            patch.dict(os.environ, {"APPDATA": directory}),
+        ):
             self.assertEqual(get_datadir(), os.path.join(directory, "JoyDance"))
 
     def test_windows_user_directory_has_a_default_when_appdata_is_unset(self):
-        with (tempfile.TemporaryDirectory() as directory, patch.object(sys, "platform", "win32"),
-              patch.dict(os.environ, {"APPDATA": ""}), patch("joydance.config_handler.os.path.expanduser", return_value=directory)):
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.object(sys, "platform", "win32"),
+            patch.dict(os.environ, {"APPDATA": ""}),
+            patch("joydance.config_handler.os.path.expanduser", return_value=directory),
+        ):
             self.assertEqual(get_datadir(), os.path.join(directory, "AppData", "Roaming", "JoyDance"))

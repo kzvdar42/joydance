@@ -52,17 +52,25 @@ class V2ScreenCommandTests(unittest.IsolatedAsyncioTestCase):
         await self.game.on_message(json.dumps(input_collection({"RIGHT": right, "VALID": tap})))
         await self.message("InputSetup_ConsoleCommandData", isEnabled=True)
 
-        await self.message("JD_PhoneUiSetupData", setupData={
-            "__class": "JD_PhoneUiData", "ftueSetup": {"currentStep": 0},
-        })
+        await self.message(
+            "JD_PhoneUiSetupData",
+            setupData={
+                "__class": "JD_PhoneUiData",
+                "ftueSetup": {"currentStep": 0},
+            },
+        )
         for command, payload in ((Command.RIGHT, right), (Command.ACCEPT, tap)):
             command_class, data = await self.game.preprocess_command(command)
             self.assertEqual({"__class": command_class, **(data or {})}, payload)
 
-        await self.message("JD_PhoneUiSetupData", setupData={
-            "__class": "JD_PhoneUiData", "ftueSetup": {"currentStep": 3},
-            "shortcuts": [descriptor(finish)],
-        })
+        await self.message(
+            "JD_PhoneUiSetupData",
+            setupData={
+                "__class": "JD_PhoneUiData",
+                "ftueSetup": {"currentStep": 3},
+                "shortcuts": [descriptor(finish)],
+            },
+        )
         allowed = {command for command in Command if self.game.is_command_allowed(command)}
         self.assertEqual(press(self.game.controller, "a", allowed), Command.FTUE_FINISH)
         command_class, data = await self.game.preprocess_command(Command.FTUE_FINISH)
@@ -71,10 +79,18 @@ class V2ScreenCommandTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_all_four_buttons_send_the_complete_supplied_command_repeatedly(self):
         self.game.ws = SimpleNamespace(state=State.OPEN, send=AsyncMock())
-        for button, command in (("y", Command.UPLOAD), ("b", Command.BACK), ("a", Command.ACCEPT), ("plus", Command.PAUSE)):
+        for button, command in (
+            ("y", Command.UPLOAD),
+            ("b", Command.BACK),
+            ("a", Command.ACCEPT),
+            ("plus", Command.PAUSE),
+        ):
             with self.subTest(command=command):
-                payload = {"__class": "JD_ScreenAction_PhoneCommandData", "targetId": 0,
-                           "options": {"ids": [1, 2], "enabled": False}}
+                payload = {
+                    "__class": "JD_ScreenAction_PhoneCommandData",
+                    "targetId": 0,
+                    "options": {"ids": [1, 2], "enabled": False},
+                }
                 await self.game.on_message(json.dumps(screen(command, payload)))
                 for _ in range(2):
                     result = press(self.game.controller, button)
@@ -90,9 +106,15 @@ class V2ScreenCommandTests(unittest.IsolatedAsyncioTestCase):
         await self.game.on_message(json.dumps(screen(Command.UPLOAD, popup, popup=True)))
         update = {"__class": "JD_PhoneAction_Shortcut", "shortcutType": Command.UPLOAD.value, **descriptor(main)}
         await self.message("JD_PhoneUiShortcutData", applyOnPopup=False, shortcuts=[update])
-        self.assertEqual(await self.game.preprocess_command(Command.UPLOAD), (popup["__class"], {"identifier": "SEARCH_MAIN", "targetId": 7}))
+        self.assertEqual(
+            await self.game.preprocess_command(Command.UPLOAD),
+            (popup["__class"], {"identifier": "SEARCH_MAIN", "targetId": 7}),
+        )
         await self.message("JD_ClosePopup_ConsoleCommandData")
-        self.assertEqual(await self.game.preprocess_command(Command.UPLOAD), (main["__class"], {"identifier": "SEARCH_MAIN", "targetId": 42}))
+        self.assertEqual(
+            await self.game.preprocess_command(Command.UPLOAD),
+            (main["__class"], {"identifier": "SEARCH_MAIN", "targetId": 42}),
+        )
 
     async def test_popup_close_restores_each_underlying_button_command(self):
         for command in (Command.UPLOAD, Command.BACK, Command.ACCEPT, Command.PAUSE):
@@ -111,7 +133,9 @@ class V2ScreenCommandTests(unittest.IsolatedAsyncioTestCase):
                 await self.game.on_message(json.dumps(screen(command, payload)))
                 for update in ({}, {"disabledSetupData": {}}, {"setupData": None}):
                     await self.message("JD_PhoneUiSetupData", **update)
-                    self.assertEqual(await self.game.preprocess_command(command), (payload["__class"], {"targetId": 42}))
+                    self.assertEqual(
+                        await self.game.preprocess_command(command), (payload["__class"], {"targetId": 42})
+                    )
                 await self.message("JD_PhoneUiSetupData", inputSetup={"isEnabled": False})
                 self.assertEqual(await self.game.preprocess_command(command), (None, None))
 
@@ -131,7 +155,9 @@ class V2ScreenCommandTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.game.preprocess_command(Command.ACCEPT), (None, None))
 
     async def test_keyboard_cancel_takes_priority_over_a_supplied_back_command(self):
-        await self.game.on_message(json.dumps(screen(Command.BACK, {"__class": "JD_GoBack_PhoneCommandData", "targetId": 42})))
+        await self.game.on_message(
+            json.dumps(screen(Command.BACK, {"__class": "JD_GoBack_PhoneCommandData", "targetId": 42}))
+        )
         await self.message("JD_OpenPhoneKeyboard_ConsoleCommandData")
         await self.message("InputSetup_ConsoleCommandData", isEnabled=False)
         self.assertEqual(await self.game.preprocess_command(Command.BACK), ("JD_CancelKeyboard_PhoneCommandData", {}))
@@ -150,10 +176,13 @@ class V2ScreenCommandTests(unittest.IsolatedAsyncioTestCase):
                     setup = screen(command, {"__class": "JD_Action_PhoneCommandData"})
                     data = setup["setupData"]
                     target = (
-                        data["shortcuts"][0] if command == Command.UPLOAD else
-                        data["navigationBar"][0] if command == Command.BACK else
-                        data["lobbySetup"]["startButton"]["actions"][0] if command == Command.ACCEPT else
-                        data["gameplaySetup"]["pauseSlider"]["actions"][0]
+                        data["shortcuts"][0]
+                        if command == Command.UPLOAD
+                        else data["navigationBar"][0]
+                        if command == Command.BACK
+                        else data["lobbySetup"]["startButton"]["actions"][0]
+                        if command == Command.ACCEPT
+                        else data["gameplaySetup"]["pauseSlider"]["actions"][0]
                     )
                     target["command"] = encoded
                     with patch("joydance.games.justdance_abstract.logger"):
@@ -167,7 +196,11 @@ class V2ScreenCommandTests(unittest.IsolatedAsyncioTestCase):
             if command == Command.BACK:
                 setup["setupData"]["navigationBar"] = []
             else:
-                target = setup["setupData"]["lobbySetup"]["startButton"] if command == Command.ACCEPT else setup["setupData"]["gameplaySetup"]["pauseSlider"]
+                target = (
+                    setup["setupData"]["lobbySetup"]["startButton"]
+                    if command == Command.ACCEPT
+                    else setup["setupData"]["gameplaySetup"]["pauseSlider"]
+                )
                 target["actions"] = []
             await self.game.on_message(json.dumps(setup))
             self.assertEqual(await self.game.preprocess_command(command), (None, None))
@@ -176,7 +209,11 @@ class V2ScreenCommandTests(unittest.IsolatedAsyncioTestCase):
         for command in (Command.ACCEPT, Command.PAUSE):
             payload = {"__class": "JD_ScreenAction_PhoneCommandData", "targetId": 42}
             setup = screen(command, payload)
-            target = setup["setupData"]["lobbySetup"]["startButton"] if command == Command.ACCEPT else setup["setupData"]["gameplaySetup"]["pauseSlider"]
+            target = (
+                setup["setupData"]["lobbySetup"]["startButton"]
+                if command == Command.ACCEPT
+                else setup["setupData"]["gameplaySetup"]["pauseSlider"]
+            )
             target.pop("actions")
             target.update(descriptor(payload))
             await self.game.on_message(json.dumps(setup))
@@ -186,7 +223,11 @@ class V2ScreenCommandTests(unittest.IsolatedAsyncioTestCase):
         for command in (Command.ACCEPT, Command.PAUSE):
             payload = {"__class": "JD_FirstAction_PhoneCommandData", "targetId": 0}
             setup = screen(command, payload)
-            target = setup["setupData"]["lobbySetup"]["startButton"] if command == Command.ACCEPT else setup["setupData"]["gameplaySetup"]["pauseSlider"]
+            target = (
+                setup["setupData"]["lobbySetup"]["startButton"]
+                if command == Command.ACCEPT
+                else setup["setupData"]["gameplaySetup"]["pauseSlider"]
+            )
             target["actions"].append(descriptor({"__class": "JD_SecondAction_PhoneCommandData"}))
             await self.game.on_message(json.dumps(setup))
             self.assertEqual(await self.game.preprocess_command(command), (payload["__class"], {"targetId": 0}))
@@ -198,10 +239,16 @@ class V2ScreenCommandTests(unittest.IsolatedAsyncioTestCase):
         await self.game.on_message(json.dumps(menu_setup()))
         self.game.controller.joycon = BufferedButtons()
         self.game.controller.joycon.joycon_button_event("y", 1)
-        update = {"__class": "JD_PhoneUiShortcutData", "shortcuts": [{
-            "__class": "JD_PhoneAction_Shortcut", "shortcutType": Command.UPLOAD.value,
-            **descriptor({"__class": "JD_Custom_PhoneCommandData", "identifier": "UPLOAD", "targetId": 42}),
-        }]}
+        update = {
+            "__class": "JD_PhoneUiShortcutData",
+            "shortcuts": [
+                {
+                    "__class": "JD_PhoneAction_Shortcut",
+                    "shortcutType": Command.UPLOAD.value,
+                    **descriptor({"__class": "JD_Custom_PhoneCommandData", "identifier": "UPLOAD", "targetId": 42}),
+                }
+            ],
+        }
         self.game._on_game_message.reset_mock()
         await self.game.on_message(json.dumps(update))
         self.assertFalse(self.game.controller.joycon._events_buffer)
@@ -213,7 +260,10 @@ class V2ScreenCommandTests(unittest.IsolatedAsyncioTestCase):
         setup = screen(Command.UPLOAD, payload)
         setup["setupData"]["shortcuts"][0].pop("shortcutType")
         await self.game.on_message(json.dumps(setup))
-        self.assertEqual(await self.game.preprocess_command(Command.UPLOAD), (payload["__class"], {"identifier": Command.UPLOAD.value, "targetId": 42}))
+        self.assertEqual(
+            await self.game.preprocess_command(Command.UPLOAD),
+            (payload["__class"], {"identifier": Command.UPLOAD.value, "targetId": 42}),
+        )
 
     async def test_new_screen_and_disconnect_do_not_reuse_old_payloads(self):
         payload = {"__class": "JD_Custom_PhoneCommandData", "identifier": Command.UPLOAD.value, "targetId": 42}
@@ -223,16 +273,29 @@ class V2ScreenCommandTests(unittest.IsolatedAsyncioTestCase):
                 await self.game.disconnect(should_reconnect=False)
             await self.game.on_message(json.dumps(menu_setup()))
             self.assertEqual(await self.game.preprocess_command(Command.UPLOAD), (None, None))
-            await self.message("JD_PhoneUiShortcutData", shortcuts=[{
-                "__class": "JD_PhoneAction_Shortcut", "shortcutType": Command.UPLOAD.value,
-            }])
-            self.assertEqual(await self.game.preprocess_command(Command.UPLOAD), ("JD_Custom_PhoneCommandData", {"identifier": Command.UPLOAD.value}))
+            await self.message(
+                "JD_PhoneUiShortcutData",
+                shortcuts=[
+                    {
+                        "__class": "JD_PhoneAction_Shortcut",
+                        "shortcutType": Command.UPLOAD.value,
+                    }
+                ],
+            )
+            self.assertEqual(
+                await self.game.preprocess_command(Command.UPLOAD),
+                ("JD_Custom_PhoneCommandData", {"identifier": Command.UPLOAD.value}),
+            )
 
     async def test_supplied_commands_are_independent_between_controllers(self):
         other = self.make_game()
         for game, target in ((self.game, 7), (other, 42)):
-            await game.on_message(json.dumps(screen(Command.BACK, {"__class": "JD_GoBack_PhoneCommandData", "targetId": target})))
-        self.assertEqual(await self.game.preprocess_command(Command.BACK), ("JD_GoBack_PhoneCommandData", {"targetId": 7}))
+            await game.on_message(
+                json.dumps(screen(Command.BACK, {"__class": "JD_GoBack_PhoneCommandData", "targetId": target}))
+            )
+        self.assertEqual(
+            await self.game.preprocess_command(Command.BACK), ("JD_GoBack_PhoneCommandData", {"targetId": 7})
+        )
         self.assertEqual(await other.preprocess_command(Command.BACK), ("JD_GoBack_PhoneCommandData", {"targetId": 42}))
 
     async def test_jdmo_video_controls_can_coexist_and_still_pause_while_scoring(self):
@@ -245,24 +308,39 @@ class V2ScreenCommandTests(unittest.IsolatedAsyncioTestCase):
                 self.game = self.make_game()
                 self.game.controller.product_id = product_id
                 identifiers = (
-                    "SHORTCUT_VALIDATE", "SHORTCUT_TOGGLE_SUBTITLES", "SHORTCUT_VIDEO_RESTART",
-                    "SHORTCUT_TOGGLE_VIDEO_PLAYBACK", "SHORTCUT_TOGGLE_RUMBLE",
-                    "SHORTCUT_TOGGLE_RELATED_SONGS_AUTOPLAY", "SHORTCUT_TOGGLE_AUTOSCROLLING",
+                    "SHORTCUT_VALIDATE",
+                    "SHORTCUT_TOGGLE_SUBTITLES",
+                    "SHORTCUT_VIDEO_RESTART",
+                    "SHORTCUT_TOGGLE_VIDEO_PLAYBACK",
+                    "SHORTCUT_TOGGLE_RUMBLE",
+                    "SHORTCUT_TOGGLE_RELATED_SONGS_AUTOPLAY",
+                    "SHORTCUT_TOGGLE_AUTOSCROLLING",
                 )
                 setup = menu_setup()
                 setup["setupData"]["shortcuts"] = [
-                    {"shortcutType": identifier, **descriptor({
-                        "__class": "JD_ScreenAction_PhoneCommandData", "action": identifier, "targetId": 0,
-                    })}
+                    {
+                        "shortcutType": identifier,
+                        **descriptor(
+                            {
+                                "__class": "JD_ScreenAction_PhoneCommandData",
+                                "action": identifier,
+                                "targetId": 0,
+                            }
+                        ),
+                    }
                     for identifier in identifiers
                 ]
                 await self.game.on_message(json.dumps(setup))
                 for button, identifier in zip(buttons, identifiers):
                     command = Command(identifier)
                     self.assertEqual(press(self.game.controller, button), command)
-                    self.assertEqual(await self.game.preprocess_command(command), (
-                        "JD_ScreenAction_PhoneCommandData", {"action": identifier, "targetId": 0},
-                    ))
+                    self.assertEqual(
+                        await self.game.preprocess_command(command),
+                        (
+                            "JD_ScreenAction_PhoneCommandData",
+                            {"action": identifier, "targetId": 0},
+                        ),
+                    )
                 await self.message("ShortcutSetup_ConsoleCommandData", isEnabled=False)
                 for identifier in identifiers:
                     self.assertEqual(await self.game.preprocess_command(Command(identifier)), (None, None))

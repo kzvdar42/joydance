@@ -70,14 +70,26 @@ def lobby_setup(selected_coach, coach_ids=(0, 1, 2)):
     return {
         "__class": "JD_PhoneUiSetupData",
         "inputSetup": {"isEnabled": 1},
-        "setupData": {"__class": "JD_PhoneUiData", "lobbySetup": {
-            "coaches": [
-                {"selectedOnEnter": index == selected_coach, "actions": [{"command": json.dumps({
-                    "root": {"__class": "JD_ChangeCoach_PhoneCommandData", "coachId": coach_id},
-                })}]}
-                for index, coach_id in enumerate(coach_ids)
-            ],
-        }},
+        "setupData": {
+            "__class": "JD_PhoneUiData",
+            "lobbySetup": {
+                "coaches": [
+                    {
+                        "selectedOnEnter": index == selected_coach,
+                        "actions": [
+                            {
+                                "command": json.dumps(
+                                    {
+                                        "root": {"__class": "JD_ChangeCoach_PhoneCommandData", "coachId": coach_id},
+                                    }
+                                )
+                            }
+                        ],
+                    }
+                    for index, coach_id in enumerate(coach_ids)
+                ],
+            },
+        },
     }
 
 
@@ -160,9 +172,7 @@ class ButtonMappingTests(unittest.TestCase):
                 with self.subTest(button=button, shortcut=shortcut):
                     controller.available_shortcuts = {shortcut, Command.PAUSE}
                     self.assertEqual(press(controller, button), shortcut)
-                    self.assertEqual(
-                        press(controller, button, {Command.PAUSE}), Command.PAUSE
-                    )
+                    self.assertEqual(press(controller, button, {Command.PAUSE}), Command.PAUSE)
             controller.available_shortcuts = set()
             self.assertEqual(press(controller, button, {Command.PAUSE}), Command.PAUSE)
 
@@ -195,8 +205,11 @@ class ButtonMappingTests(unittest.TestCase):
 
 class GameInputTests(unittest.IsolatedAsyncioTestCase):
     async def test_jdnow_play_again_maps_to_y_only_for_the_main_player_on_results(self):
-        for product_id, button in ((JOYCON_R_PRODUCT_ID, "y"), (JOYCON_L_PRODUCT_ID, "left"),
-                                   (JOYCON_PRO_PRODUCT_ID, "y")):
+        for product_id, button in (
+            (JOYCON_R_PRODUCT_ID, "y"),
+            (JOYCON_L_PRODUCT_ID, "left"),
+            (JOYCON_PRO_PRODUCT_ID, "y"),
+        ):
             with self.subTest(product_id=product_id):
                 controller = controller_with_buttons()
                 controller.product_id = product_id
@@ -212,8 +225,11 @@ class GameInputTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIsNone(press(controller, button))
 
     async def test_jdnow_tab_button_maps_to_x_on_each_controller_and_is_disabled_during_dance(self):
-        for product_id, button in ((JOYCON_R_PRODUCT_ID, "x"), (JOYCON_L_PRODUCT_ID, "up"),
-                                   (JOYCON_PRO_PRODUCT_ID, "x")):
+        for product_id, button in (
+            (JOYCON_R_PRODUCT_ID, "x"),
+            (JOYCON_L_PRODUCT_ID, "up"),
+            (JOYCON_PRO_PRODUCT_ID, "x"),
+        ):
             with self.subTest(product_id=product_id):
                 controller = controller_with_buttons()
                 controller.product_id = product_id
@@ -230,9 +246,7 @@ class GameInputTests(unittest.IsolatedAsyncioTestCase):
 
     async def asyncSetUp(self):
         self.controller = controller_with_buttons()
-        self.game = JustDanceGameV1(
-            self.controller, on_state_changed=AsyncMock(), on_game_message=AsyncMock()
-        )
+        self.game = JustDanceGameV1(self.controller, on_state_changed=AsyncMock(), on_game_message=AsyncMock())
 
     async def test_navigation_ownership_is_published_without_changing_player_number_or_leds(self):
         updates = []
@@ -243,11 +257,15 @@ class GameInputTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(updates, [{"is_main_player": True}])
         await self.game.on_message(json.dumps(menu_setup()))
         self.assertEqual(len(updates), 1)
-        await self.game.on_message(json.dumps({
-            "__class": "JD_PhoneUiSetupData",
-            "inputSetup": {"isEnabled": 1},
-            "setupData": {"__class": "JD_SimplePhoneUiData"},
-        }))
+        await self.game.on_message(
+            json.dumps(
+                {
+                    "__class": "JD_PhoneUiSetupData",
+                    "inputSetup": {"isEnabled": 1},
+                    "setupData": {"__class": "JD_SimplePhoneUiData"},
+                }
+            )
+        )
         self.assertEqual(updates[-1], {"is_main_player": False})
         popup = menu_setup()
         popup["isPopup"] = 1
@@ -260,12 +278,20 @@ class GameInputTests(unittest.IsolatedAsyncioTestCase):
     async def test_coach_only_lobby_does_not_mark_secondary_controller_as_main(self):
         await self.game.on_message(json.dumps(menu_setup()))
         # Captured secondary lobby: full JD_PhoneUiData with coaches, without Start.
-        await self.game.on_message(json.dumps({
-            "__class": "JD_PhoneUiSetupData", "inputSetup": {"isEnabled": 1},
-            "setupData": {"__class": "JD_PhoneUiData", "lobbySetup": {
-                "coaches": [{"selectedOnEnter": 0}, {"selectedOnEnter": 1}],
-            }},
-        }))
+        await self.game.on_message(
+            json.dumps(
+                {
+                    "__class": "JD_PhoneUiSetupData",
+                    "inputSetup": {"isEnabled": 1},
+                    "setupData": {
+                        "__class": "JD_PhoneUiData",
+                        "lobbySetup": {
+                            "coaches": [{"selectedOnEnter": 0}, {"selectedOnEnter": 1}],
+                        },
+                    },
+                }
+            )
+        )
         self.assertFalse(self.game.is_main_player)
         self.assertFalse(self.game._state["is_main_player"])
         self.assertTrue(self.game.is_input_allowed)
@@ -273,22 +299,41 @@ class GameInputTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.game.preprocess_command(Command.ACCEPT), (None, None))
 
     async def test_disabled_lobby_start_still_identifies_main_controller(self):
-        await self.game.on_message(json.dumps({
-            "__class": "JD_PhoneUiSetupData", "inputSetup": {"isEnabled": 0},
-            "setupData": {"__class": "JD_PhoneUiData", "lobbySetup": {
-                "coaches": [{}, {}], "startButton": {"isEnabled": False},
-            }},
-        }))
+        await self.game.on_message(
+            json.dumps(
+                {
+                    "__class": "JD_PhoneUiSetupData",
+                    "inputSetup": {"isEnabled": 0},
+                    "setupData": {
+                        "__class": "JD_PhoneUiData",
+                        "lobbySetup": {
+                            "coaches": [{}, {}],
+                            "startButton": {"isEnabled": False},
+                        },
+                    },
+                }
+            )
+        )
         self.assertTrue(self.game.is_main_player)
         self.assertTrue(self.game._state["is_main_player"])
         self.assertEqual(await self.game.preprocess_command(Command.ACCEPT), (None, None))
         for enabled in (True, False):
-            await self.game.on_message(json.dumps({
-                "__class": "InputSetup_ConsoleCommandData", "isEnabled": enabled,
-            }))
-            await self.game.on_message(json.dumps({
-                "__class": "JD_EnableLobbyStartbutton_ConsoleCommandData", "isEnabled": enabled,
-            }))
+            await self.game.on_message(
+                json.dumps(
+                    {
+                        "__class": "InputSetup_ConsoleCommandData",
+                        "isEnabled": enabled,
+                    }
+                )
+            )
+            await self.game.on_message(
+                json.dumps(
+                    {
+                        "__class": "JD_EnableLobbyStartbutton_ConsoleCommandData",
+                        "isEnabled": enabled,
+                    }
+                )
+            )
             self.assertTrue(self.game.is_main_player)
 
     async def test_shared_screens_preserve_navigation_ownership(self):
@@ -302,10 +347,15 @@ class GameInputTests(unittest.IsolatedAsyncioTestCase):
                     {"recapSetup": {}, "mainCarousel": {"rows": []}},
                     {},
                 ):
-                    await self.game.on_message(json.dumps({
-                        "__class": "JD_PhoneUiSetupData", "inputSetup": {"isEnabled": 1},
-                        "setupData": {"__class": "JD_PhoneUiData", **setup},
-                    }))
+                    await self.game.on_message(
+                        json.dumps(
+                            {
+                                "__class": "JD_PhoneUiSetupData",
+                                "inputSetup": {"isEnabled": 1},
+                                "setupData": {"__class": "JD_PhoneUiData", **setup},
+                            }
+                        )
+                    )
                     self.assertEqual(self.game.is_main_player, is_main)
                     self.assertEqual(self.game._state["is_main_player"], is_main)
 
@@ -314,11 +364,16 @@ class GameInputTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(is_main=is_main):
                 if is_main:
                     await self.game.on_message(json.dumps(menu_setup()))
-                await self.game.on_message(json.dumps({
-                    "__class": "JD_PhoneUiSetupData", "isPopup": 1,
-                    "inputSetup": {"isEnabled": 1},
-                    "setupData": {"lobbySetup": {"coaches": [{}, {}]}},
-                }))
+                await self.game.on_message(
+                    json.dumps(
+                        {
+                            "__class": "JD_PhoneUiSetupData",
+                            "isPopup": 1,
+                            "inputSetup": {"isEnabled": 1},
+                            "setupData": {"lobbySetup": {"coaches": [{}, {}]}},
+                        }
+                    )
+                )
                 await self.game.on_message(json.dumps({"__class": "JD_ClosePopup_ConsoleCommandData"}))
                 self.assertEqual(self.game.is_main_player, is_main)
                 self.assertEqual(self.game._state["is_main_player"], is_main)
@@ -331,10 +386,15 @@ class GameInputTests(unittest.IsolatedAsyncioTestCase):
         await self.game.disconnect(should_reconnect=False)
         self.assertFalse(self.game.is_main_player)
         self.assertFalse(self.game._state["is_main_player"])
-        await self.game.on_message(json.dumps({
-            "__class": "JD_PhoneUiSetupData", "inputSetup": {"isEnabled": 1},
-            "setupData": {"gameplaySetup": {"pauseSlider": {"isEnabled": 1}}},
-        }))
+        await self.game.on_message(
+            json.dumps(
+                {
+                    "__class": "JD_PhoneUiSetupData",
+                    "inputSetup": {"isEnabled": 1},
+                    "setupData": {"gameplaySetup": {"pauseSlider": {"isEnabled": 1}}},
+                }
+            )
+        )
         self.assertFalse(self.game.is_main_player)
         self.assertFalse(self.game._state["is_main_player"])
 
@@ -342,14 +402,23 @@ class GameInputTests(unittest.IsolatedAsyncioTestCase):
         self.controller.set_player_led = AsyncMock()
         for explicit_action in (False, True):
             with self.subTest(explicit_action=explicit_action):
-                await self.game.on_message(json.dumps({
-                    "__class": "JD_ProfilePhoneUiData", "playerId": 1,
-                }))
-                await self.game.on_message(json.dumps({
-                    "__class": "JD_PhoneUiSetupData",
-                    "inputSetup": {"isEnabled": 1},
-                    "setupData": {"__class": "JD_SimplePhoneUiData"},
-                }))
+                await self.game.on_message(
+                    json.dumps(
+                        {
+                            "__class": "JD_ProfilePhoneUiData",
+                            "playerId": 1,
+                        }
+                    )
+                )
+                await self.game.on_message(
+                    json.dumps(
+                        {
+                            "__class": "JD_PhoneUiSetupData",
+                            "inputSetup": {"isEnabled": 1},
+                            "setupData": {"__class": "JD_SimplePhoneUiData"},
+                        }
+                    )
+                )
                 self.assertFalse(self.game.is_main_player)
                 self.assertFalse(self.game.is_input_allowed)
 
@@ -379,7 +448,8 @@ class GameInputTests(unittest.IsolatedAsyncioTestCase):
                     await asyncio.gather(task, return_exceptions=True)
                 expected = (
                     ("JD_Input_PhoneCommandData", {"input": action["input"]})
-                    if explicit_action else (
+                    if explicit_action
+                    else (
                         "ValidateAction_PhoneCommandData",
                         {"rowIndex": 0, "itemIndex": 0, "actionIndex": 0},
                     )
@@ -388,25 +458,43 @@ class GameInputTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(await self.game.preprocess_command(Command.ACCEPT), expected)
 
                 await self.game.on_message(json.dumps(menu_setup()))
-                await self.game.on_message(json.dumps({
-                    "__class": "JD_ProfilePhoneUiData", "playerId": 1,
-                }))
+                await self.game.on_message(
+                    json.dumps(
+                        {
+                            "__class": "JD_ProfilePhoneUiData",
+                            "playerId": 1,
+                        }
+                    )
+                )
                 self.assertEqual(self.game.profile_data["player_id"], 2)
                 self.assertTrue(self.game.is_main_player)
-                self.assertEqual(await self.game.preprocess_command(Command.RIGHT), (
-                    "ChangeItem_PhoneCommandData", {"rowIndex": 0, "itemIndex": 1},
-                ))
+                self.assertEqual(
+                    await self.game.preprocess_command(Command.RIGHT),
+                    (
+                        "ChangeItem_PhoneCommandData",
+                        {"rowIndex": 0, "itemIndex": 1},
+                    ),
+                )
 
     async def test_closing_secondary_player_popup_restores_navigation_restrictions(self):
         self.controller.set_player_led = AsyncMock()
-        await self.game.on_message(json.dumps({
-            "__class": "JD_PhoneUiSetupData",
-            "inputSetup": {"isEnabled": 1},
-            "setupData": {"__class": "JD_SimplePhoneUiData"},
-        }))
-        await self.game.on_message(json.dumps({
-            "__class": "JD_ProfilePhoneUiData", "playerId": 0,
-        }))
+        await self.game.on_message(
+            json.dumps(
+                {
+                    "__class": "JD_PhoneUiSetupData",
+                    "inputSetup": {"isEnabled": 1},
+                    "setupData": {"__class": "JD_SimplePhoneUiData"},
+                }
+            )
+        )
+        await self.game.on_message(
+            json.dumps(
+                {
+                    "__class": "JD_ProfilePhoneUiData",
+                    "playerId": 0,
+                }
+            )
+        )
         self.assertFalse(self.game.is_main_player)
         popup = menu_setup()
         popup["isPopup"] = 1
@@ -465,44 +553,77 @@ class GameInputTests(unittest.IsolatedAsyncioTestCase):
         await self.game.on_message(json.dumps(menu_setup((Command.UPLOAD,))))
         self.game.is_main_player = False
         for command, expected in (
-            (Command.NEXT_ACTION, (
-                "ChangeAction_PhoneCommandData", {"rowIndex": 0, "itemIndex": 0, "actionIndex": 1},
-            )),
-            (Command.ACCEPT, (
-                "ValidateAction_PhoneCommandData", {"rowIndex": 0, "itemIndex": 0, "actionIndex": 1},
-            )),
+            (
+                Command.NEXT_ACTION,
+                (
+                    "ChangeAction_PhoneCommandData",
+                    {"rowIndex": 0, "itemIndex": 0, "actionIndex": 1},
+                ),
+            ),
+            (
+                Command.ACCEPT,
+                (
+                    "ValidateAction_PhoneCommandData",
+                    {"rowIndex": 0, "itemIndex": 0, "actionIndex": 1},
+                ),
+            ),
             (Command.RIGHT, ("ChangeItem_PhoneCommandData", {"rowIndex": 0, "itemIndex": 1})),
             (Command.UPLOAD, ("JD_Custom_PhoneCommandData", {"identifier": Command.UPLOAD.value})),
         ):
             with self.subTest(command=command):
                 self.assertEqual(await self.game.preprocess_command(command), expected)
         self.assertFalse(self.game.is_main_player)
-        await self.game.on_message(json.dumps({
-            "__class": "InputSetup_ConsoleCommandData", "isEnabled": False,
-        }))
+        await self.game.on_message(
+            json.dumps(
+                {
+                    "__class": "InputSetup_ConsoleCommandData",
+                    "isEnabled": False,
+                }
+            )
+        )
         for command in (Command.NEXT_ACTION, Command.ACCEPT, Command.RIGHT, Command.UPLOAD):
             self.assertEqual(await self.game.preprocess_command(command), (None, None))
 
     async def test_non_main_player_lobby_uses_coach_and_start_permissions(self):
         setup = lobby_setup(selected_coach=0, coach_ids=(0, 1))
         setup["setupData"]["lobbySetup"]["startButton"] = {
-            "isEnabled": False, "actions": [{"command": json.dumps({
-                "root": {"__class": "JD_StartGame_PhoneCommandData"},
-            })}],
+            "isEnabled": False,
+            "actions": [
+                {
+                    "command": json.dumps(
+                        {
+                            "root": {"__class": "JD_StartGame_PhoneCommandData"},
+                        }
+                    )
+                }
+            ],
         }
         await self.game.on_message(json.dumps(setup))
         self.game.is_main_player = False
         for direction, coach_id in ((Command.RIGHT, 1), (Command.LEFT, 0)):
-            self.assertEqual(await self.game.preprocess_command(direction), (
-                "JD_ChangeCoach_PhoneCommandData", {"coachId": coach_id},
-            ))
+            self.assertEqual(
+                await self.game.preprocess_command(direction),
+                (
+                    "JD_ChangeCoach_PhoneCommandData",
+                    {"coachId": coach_id},
+                ),
+            )
         self.assertEqual(await self.game.preprocess_command(Command.ACCEPT), (None, None))
-        await self.game.on_message(json.dumps({
-            "__class": "JD_EnableLobbyStartbutton_ConsoleCommandData", "isEnabled": True,
-        }))
-        self.assertEqual(await self.game.preprocess_command(Command.ACCEPT), (
-            "JD_StartGame_PhoneCommandData", {},
-        ))
+        await self.game.on_message(
+            json.dumps(
+                {
+                    "__class": "JD_EnableLobbyStartbutton_ConsoleCommandData",
+                    "isEnabled": True,
+                }
+            )
+        )
+        self.assertEqual(
+            await self.game.preprocess_command(Command.ACCEPT),
+            (
+                "JD_StartGame_PhoneCommandData",
+                {},
+            ),
+        )
 
     async def test_lobby_uses_game_selected_coach_and_respects_boundaries(self):
         self.game.send_message = AsyncMock()
@@ -510,7 +631,9 @@ class GameInputTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(with_start=with_start):
                 setup = lobby_setup(selected_coach=1)
                 setup["inputSetup"]["carouselPosSetup"] = {
-                    "rowIndex": 0, "itemIndex": 0, "actionIndex": 0,
+                    "rowIndex": 0,
+                    "itemIndex": 0,
+                    "actionIndex": 0,
                 }
                 if with_start:
                     setup["setupData"]["lobbySetup"]["startButton"] = {"isEnabled": False}
@@ -518,22 +641,37 @@ class GameInputTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(self.game.coach_id, 1)
                 self.game.send_message.assert_not_awaited()
                 for direction, coach_id in (
-                    (Command.LEFT, 0), (Command.LEFT, None), (Command.RIGHT, 1),
-                    (Command.RIGHT, 2), (Command.RIGHT, None),
+                    (Command.LEFT, 0),
+                    (Command.LEFT, None),
+                    (Command.RIGHT, 1),
+                    (Command.RIGHT, 2),
+                    (Command.RIGHT, None),
                 ):
-                    expected = (None, None) if coach_id is None else (
-                        "JD_ChangeCoach_PhoneCommandData", {"coachId": coach_id},
+                    expected = (
+                        (None, None)
+                        if coach_id is None
+                        else (
+                            "JD_ChangeCoach_PhoneCommandData",
+                            {"coachId": coach_id},
+                        )
                     )
                     self.assertEqual(await self.game.preprocess_command(direction), expected)
 
     async def test_coach_selection_uses_supplied_actions_without_mutating_them(self):
         await self.game.on_message(json.dumps(lobby_setup(selected_coach=1, coach_ids=(7, 3, 9))))
         for direction, coach_id in (
-            (Command.RIGHT, 9), (Command.LEFT, 3), (Command.LEFT, 7), (Command.RIGHT, 3),
+            (Command.RIGHT, 9),
+            (Command.LEFT, 3),
+            (Command.LEFT, 7),
+            (Command.RIGHT, 3),
         ):
-            self.assertEqual(await self.game.preprocess_command(direction), (
-                "JD_ChangeCoach_PhoneCommandData", {"coachId": coach_id},
-            ))
+            self.assertEqual(
+                await self.game.preprocess_command(direction),
+                (
+                    "JD_ChangeCoach_PhoneCommandData",
+                    {"coachId": coach_id},
+                ),
+            )
 
     async def test_coach_without_an_action_sends_no_command(self):
         for coach in ({}, {"actions": []}, {"actions": [{}]}, {"actions": [{"command": ""}]}):
@@ -542,11 +680,18 @@ class GameInputTests(unittest.IsolatedAsyncioTestCase):
                 setup["setupData"]["lobbySetup"]["coaches"][1] = coach
                 await self.game.on_message(json.dumps(setup))
                 for direction, coach_id in (
-                    (Command.RIGHT, None), (Command.RIGHT, 2),
-                    (Command.LEFT, None), (Command.LEFT, 0),
+                    (Command.RIGHT, None),
+                    (Command.RIGHT, 2),
+                    (Command.LEFT, None),
+                    (Command.LEFT, 0),
                 ):
-                    expected = (None, None) if coach_id is None else (
-                        "JD_ChangeCoach_PhoneCommandData", {"coachId": coach_id},
+                    expected = (
+                        (None, None)
+                        if coach_id is None
+                        else (
+                            "JD_ChangeCoach_PhoneCommandData",
+                            {"coachId": coach_id},
+                        )
                     )
                     self.assertEqual(await self.game.preprocess_command(direction), expected)
                     self.assertEqual(self.game.coach_id, 1 if coach_id is None else coach_id)
@@ -569,9 +714,13 @@ class GameInputTests(unittest.IsolatedAsyncioTestCase):
             await self.game.on_message(json.dumps(popup))
         await self.game.on_message(json.dumps({"__class": "JD_ClosePopup_ConsoleCommandData"}))
         self.assertEqual(self.game.coach_id, 1)
-        self.assertEqual(await self.game.preprocess_command(Command.RIGHT), (
-            "JD_ChangeCoach_PhoneCommandData", {"coachId": 9},
-        ))
+        self.assertEqual(
+            await self.game.preprocess_command(Command.RIGHT),
+            (
+                "JD_ChangeCoach_PhoneCommandData",
+                {"coachId": 9},
+            ),
+        )
 
     async def test_new_screens_clear_shortcuts_in_both_protocols(self):
         for game_class in (JustDanceGameV1, JustDanceGameV2):
@@ -589,9 +738,7 @@ class GameInputTests(unittest.IsolatedAsyncioTestCase):
                     json.dumps(
                         {
                             "__class": "JD_PhoneUiSetupData",
-                            "setupData": {
-                                "gameplaySetup": {"pauseSlider": {"isEnabled": 1}}
-                            },
+                            "setupData": {"gameplaySetup": {"pauseSlider": {"isEnabled": 1}}},
                         }
                     )
                 )
@@ -608,12 +755,8 @@ class GameInputTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_v1_parser_rebuilds_shortcuts_when_called_directly(self):
         await self.game.parse_phone_setup_data(menu_setup((Command.UPLOAD,)))
-        self.assertEqual(
-            self.game.available_shortcuts, {Command.UPLOAD, Command.NEXT_ACTION}
-        )
-        await self.game.parse_phone_setup_data(
-            {"setupData": {"gameplaySetup": {"pauseSlider": {"isEnabled": 1}}}}
-        )
+        self.assertEqual(self.game.available_shortcuts, {Command.UPLOAD, Command.NEXT_ACTION})
+        await self.game.parse_phone_setup_data({"setupData": {"gameplaySetup": {"pauseSlider": {"isEnabled": 1}}}})
         self.assertEqual(self.game.available_shortcuts, {Command.PAUSE})
         self.assertEqual(self.controller.available_shortcuts, {Command.PAUSE})
         for data in ({"setupData": {}}, {"setupData": {"shortcuts": None}}):
@@ -646,12 +789,20 @@ class GameInputTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_v1_shortcuts_send_complete_commands_repeatedly(self):
         commands = (
-            ("y", {"__class": "JD_Custom_PhoneCommandData", "identifier": Command.UPLOAD.value,
-                   "targetId": 42, "options": {"enabled": False, "ids": [1, 2]}}),
-            ("x", {"__class": "JD_Input_PhoneCommandData", "input": Command.V1_FAVORITE.value,
-                   "targetId": 0}),
-            ("y", {"__class": "JD_TargetedShortcut_PhoneCommandData", "identifier": Command.UPLOAD.value,
-                   "targetId": 7}),
+            (
+                "y",
+                {
+                    "__class": "JD_Custom_PhoneCommandData",
+                    "identifier": Command.UPLOAD.value,
+                    "targetId": 42,
+                    "options": {"enabled": False, "ids": [1, 2]},
+                },
+            ),
+            ("x", {"__class": "JD_Input_PhoneCommandData", "input": Command.V1_FAVORITE.value, "targetId": 0}),
+            (
+                "y",
+                {"__class": "JD_TargetedShortcut_PhoneCommandData", "identifier": Command.UPLOAD.value, "targetId": 7},
+            ),
         )
         self.game.ws = SimpleNamespace(state=State.OPEN, send=AsyncMock())
         for button, command in commands:
@@ -675,23 +826,43 @@ class GameInputTests(unittest.IsolatedAsyncioTestCase):
         popup["setupData"]["shortcuts"] = [{"command": json.dumps({"root": popup_command})}]
         await self.game.on_message(json.dumps(popup))
         await self.game.on_message(json.dumps({"__class": "JD_PhoneUiSetupData"}))
-        self.assertEqual(await self.game.preprocess_command(Command.UPLOAD), (
-            "JD_Custom_PhoneCommandData", {"identifier": Command.UPLOAD.value, "targetId": 7},
-        ))
+        self.assertEqual(
+            await self.game.preprocess_command(Command.UPLOAD),
+            (
+                "JD_Custom_PhoneCommandData",
+                {"identifier": Command.UPLOAD.value, "targetId": 7},
+            ),
+        )
         await self.game.on_message(json.dumps({"__class": "JD_ClosePopup_ConsoleCommandData"}))
-        self.assertEqual(await self.game.preprocess_command(Command.UPLOAD), (
-            "JD_Custom_PhoneCommandData", {"identifier": Command.UPLOAD.value, "targetId": 42},
-        ))
+        self.assertEqual(
+            await self.game.preprocess_command(Command.UPLOAD),
+            (
+                "JD_Custom_PhoneCommandData",
+                {"identifier": Command.UPLOAD.value, "targetId": 42},
+            ),
+        )
         await self.game.on_message(json.dumps(menu_setup()))
         self.assertEqual(await self.game.preprocess_command(Command.UPLOAD), (None, None))
-        await self.game.on_message(json.dumps({
-            "__class": "JD_PhoneUiShortcutData", "shortcuts": [{
-                "__class": "JD_PhoneAction_Shortcut", "shortcutType": Command.UPLOAD.value,
-            }],
-        }))
-        self.assertEqual(await self.game.preprocess_command(Command.UPLOAD), (
-            "JD_Custom_PhoneCommandData", {"identifier": Command.UPLOAD.value},
-        ))
+        await self.game.on_message(
+            json.dumps(
+                {
+                    "__class": "JD_PhoneUiShortcutData",
+                    "shortcuts": [
+                        {
+                            "__class": "JD_PhoneAction_Shortcut",
+                            "shortcutType": Command.UPLOAD.value,
+                        }
+                    ],
+                }
+            )
+        )
+        self.assertEqual(
+            await self.game.preprocess_command(Command.UPLOAD),
+            (
+                "JD_Custom_PhoneCommandData",
+                {"identifier": Command.UPLOAD.value},
+            ),
+        )
 
     async def test_v1_disconnect_discards_supplied_shortcut_payloads(self):
         command = {"__class": "JD_Custom_PhoneCommandData", "identifier": Command.UPLOAD.value, "targetId": 42}
@@ -702,30 +873,48 @@ class GameInputTests(unittest.IsolatedAsyncioTestCase):
         self.controller.set_player_led = AsyncMock()
         await self.game.disconnect(should_reconnect=False)
         await self.game.on_message(json.dumps({"__class": "InputSetup_ConsoleCommandData", "isEnabled": True}))
-        await self.game.on_message(json.dumps({
-            "__class": "JD_PhoneUiShortcutData", "shortcuts": [{
-                "__class": "JD_PhoneAction_Shortcut", "shortcutType": Command.UPLOAD.value,
-            }],
-        }))
-        self.assertEqual(await self.game.preprocess_command(Command.UPLOAD), (
-            "JD_Custom_PhoneCommandData", {"identifier": Command.UPLOAD.value},
-        ))
+        await self.game.on_message(
+            json.dumps(
+                {
+                    "__class": "JD_PhoneUiShortcutData",
+                    "shortcuts": [
+                        {
+                            "__class": "JD_PhoneAction_Shortcut",
+                            "shortcutType": Command.UPLOAD.value,
+                        }
+                    ],
+                }
+            )
+        )
+        self.assertEqual(
+            await self.game.preprocess_command(Command.UPLOAD),
+            (
+                "JD_Custom_PhoneCommandData",
+                {"identifier": Command.UPLOAD.value},
+            ),
+        )
 
     async def test_v1_keyboard_cancel_takes_priority_over_back_shortcut(self):
         command = {"__class": "JD_Custom_PhoneCommandData", "identifier": Command.BACK.value, "targetId": 42}
         setup = menu_setup()
         setup["setupData"]["shortcuts"] = [{"command": json.dumps({"root": command})}]
         await self.game.on_message(json.dumps(setup))
-        self.assertEqual(await self.game.preprocess_command(Command.BACK), (
-            "JD_Custom_PhoneCommandData", {"identifier": Command.BACK.value, "targetId": 42},
-        ))
+        self.assertEqual(
+            await self.game.preprocess_command(Command.BACK),
+            (
+                "JD_Custom_PhoneCommandData",
+                {"identifier": Command.BACK.value, "targetId": 42},
+            ),
+        )
         await self.game.on_message(json.dumps({"__class": "JD_OpenPhoneKeyboard_ConsoleCommandData"}))
         self.assertEqual(await self.game.preprocess_command(Command.BACK), ("JD_CancelKeyboard_PhoneCommandData", {}))
 
     async def test_v1_invalid_shortcut_payloads_do_not_replace_valid_commands(self):
         command = {"__class": "JD_Custom_PhoneCommandData", "identifier": Command.UPLOAD.value, "targetId": 42}
         for invalid in (
-            "invalid JSON", json.dumps({"root": None}), json.dumps({"root": []}),
+            "invalid JSON",
+            json.dumps({"root": None}),
+            json.dumps({"root": []}),
             json.dumps({"root": {"identifier": Command.UPLOAD.value}}),
             json.dumps({"root": {"__class": "", "identifier": Command.UPLOAD.value}}),
             json.dumps({"root": {"__class": 7, "identifier": Command.UPLOAD.value}}),
@@ -735,9 +924,13 @@ class GameInputTests(unittest.IsolatedAsyncioTestCase):
                 setup["setupData"]["shortcuts"] = [{"command": json.dumps({"root": command})}, {"command": invalid}]
                 with self.assertLogs("joydance", level="WARNING"):
                     await self.game.on_message(json.dumps(setup))
-                self.assertEqual(await self.game.preprocess_command(Command.UPLOAD), (
-                    "JD_Custom_PhoneCommandData", {"identifier": Command.UPLOAD.value, "targetId": 42},
-                ))
+                self.assertEqual(
+                    await self.game.preprocess_command(Command.UPLOAD),
+                    (
+                        "JD_Custom_PhoneCommandData",
+                        {"identifier": Command.UPLOAD.value, "targetId": 42},
+                    ),
+                )
 
 
 class BufferedButtons:
@@ -753,9 +946,7 @@ class InputPermissionTests(unittest.IsolatedAsyncioTestCase):
         controller = controller_with_buttons()
         controller.joycon = BufferedButtons()
         controller.get_joystick_command = Mock(return_value=None)
-        return game_class(
-            controller, on_state_changed=AsyncMock(), on_game_message=AsyncMock()
-        )
+        return game_class(controller, on_state_changed=AsyncMock(), on_game_message=AsyncMock())
 
     async def message(self, game, name, **data):
         await game.on_message(json.dumps({"__class": name, **data}))
@@ -810,9 +1001,13 @@ class InputPermissionTests(unittest.IsolatedAsyncioTestCase):
                         self.assertEqual(game.num_coaches, 3)
                         self.assertEqual(game.coach_id, 2)
                 if game_class is JustDanceGameV1:
-                    self.assertEqual(await game.preprocess_command(Command.LEFT), (
-                        "JD_ChangeCoach_PhoneCommandData", {"coachId": 1},
-                    ))
+                    self.assertEqual(
+                        await game.preprocess_command(Command.LEFT),
+                        (
+                            "JD_ChangeCoach_PhoneCommandData",
+                            {"coachId": 1},
+                        ),
+                    )
 
     async def test_partial_ui_input_targets_its_layer_without_changing_popup_focus(self):
         for game_class in (JustDanceGameV1, JustDanceGameV2):
@@ -821,32 +1016,58 @@ class InputPermissionTests(unittest.IsolatedAsyncioTestCase):
                 setup = menu_setup()
                 setup["setupData"]["mainCarousel"]["rows"][1]["items"][0]["isEnabled"] = False
                 await game.on_message(json.dumps(setup))
-                await self.message(game, "JD_PhoneUiShortcutData", applyOnPopup=False, shortcuts=[{
-                    "__class": "JD_PhoneAction_Shortcut", "shortcutType": Command.UPLOAD.value,
-                }])
+                await self.message(
+                    game,
+                    "JD_PhoneUiShortcutData",
+                    applyOnPopup=False,
+                    shortcuts=[
+                        {
+                            "__class": "JD_PhoneAction_Shortcut",
+                            "shortcutType": Command.UPLOAD.value,
+                        }
+                    ],
+                )
                 popup = menu_setup()
                 popup["isPopup"] = True
                 popup["inputSetup"]["carouselPosSetup"]["itemIndex"] = 1
                 popup["setupData"]["mainCarousel"]["rows"][0]["items"][0]["isEnabled"] = False
                 await game.on_message(json.dumps(popup))
-                await self.message(game, "JD_PhoneUiShortcutData", applyOnPopup=True, shortcuts=[{
-                    "__class": "JD_PhoneAction_Shortcut", "shortcutType": Command.SKIP.value,
-                }])
+                await self.message(
+                    game,
+                    "JD_PhoneUiShortcutData",
+                    applyOnPopup=True,
+                    shortcuts=[
+                        {
+                            "__class": "JD_PhoneAction_Shortcut",
+                            "shortcutType": Command.SKIP.value,
+                        }
+                    ],
+                )
 
-                await self.message(game, "JD_PhoneUiSetupData", inputSetup={
-                    "isEnabled": False, "applyOnPopup": False,
-                    "carouselPosSetup": {"rowIndex": 1, "itemIndex": 0, "actionIndex": 0},
-                })
+                await self.message(
+                    game,
+                    "JD_PhoneUiSetupData",
+                    inputSetup={
+                        "isEnabled": False,
+                        "applyOnPopup": False,
+                        "carouselPosSetup": {"rowIndex": 1, "itemIndex": 0, "actionIndex": 0},
+                    },
+                )
                 self.assertTrue(game.is_input_allowed)
                 self.assertEqual(game.available_shortcuts, {Command.SKIP})
                 if game_class is JustDanceGameV1:
                     self.assertEqual((game.row_num, game.col_num_per_row_id[0]), (0, 1))
 
                 for enabled in (False, True):
-                    await self.message(game, "JD_PhoneUiSetupData", inputSetup={
-                        "isEnabled": enabled, "applyOnPopup": True,
-                        "carouselPosSetup": {"rowIndex": 0, "itemIndex": 0, "actionIndex": 0},
-                    })
+                    await self.message(
+                        game,
+                        "JD_PhoneUiSetupData",
+                        inputSetup={
+                            "isEnabled": enabled,
+                            "applyOnPopup": True,
+                            "carouselPosSetup": {"rowIndex": 0, "itemIndex": 0, "actionIndex": 0},
+                        },
+                    )
                     self.assertEqual(game.is_input_allowed, enabled)
                     self.assertEqual(game.available_shortcuts, {Command.SKIP})
                     self.assertEqual(game.controller.available_shortcuts, {Command.SKIP})
@@ -868,9 +1089,15 @@ class InputPermissionTests(unittest.IsolatedAsyncioTestCase):
             ("RIGHT", Command.RIGHT, {"__class": "JD_Input_PhoneCommandData", "input": 102}),
             ("DOWN", Command.DOWN, {"__class": "JD_Input_PhoneCommandData", "input": 103}),
             ("LEFT", Command.LEFT, {"__class": "JD_Input_PhoneCommandData", "input": 104}),
-            ("VALID", Command.ACCEPT, {
-                "__class": "JD_Custom_PhoneCommandData", "identifier": "CONFIRM", "extra": {"value": 7},
-            }),
+            (
+                "VALID",
+                Command.ACCEPT,
+                {
+                    "__class": "JD_Custom_PhoneCommandData",
+                    "identifier": "CONFIRM",
+                    "extra": {"value": 7},
+                },
+            ),
         )
         await game.on_message(json.dumps(input_collection({name: data for name, _, data in mappings})))
         for name, cmd, data in mappings:
@@ -888,9 +1115,13 @@ class InputPermissionTests(unittest.IsolatedAsyncioTestCase):
         await game.on_message(json.dumps(input_collection({"RIGHT": valid})))
         self.assertFalse(game.is_command_allowed(Command.ACCEPT))
         self.assertEqual(await game.preprocess_command(Command.ACCEPT), (None, None))
-        self.assertEqual(await game.preprocess_command(Command.RIGHT), (
-            "JD_Input_PhoneCommandData", {"input": 185785632},
-        ))
+        self.assertEqual(
+            await game.preprocess_command(Command.RIGHT),
+            (
+                "JD_Input_PhoneCommandData",
+                {"input": 185785632},
+            ),
+        )
         await game.on_message(json.dumps(input_collection({})))
         for cmd in (Command.UP, Command.RIGHT, Command.DOWN, Command.LEFT, Command.ACCEPT):
             self.assertFalse(game.is_command_allowed(cmd))
@@ -898,8 +1129,17 @@ class InputPermissionTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_v2_invalid_mappings_are_ignored_without_falling_back(self):
         for encoded in (
-            None, "", 1, {}, "not json", "null", "[]", "{}",
-            '{"root": []}', '{"root": {"input": 1}}', '{"root": {"__class": 1}}',
+            None,
+            "",
+            1,
+            {},
+            "not json",
+            "null",
+            "[]",
+            "{}",
+            '{"root": []}',
+            '{"root": {"input": 1}}',
+            '{"root": {"__class": 1}}',
             '{"root": {"__class": ""}}',
         ):
             with self.subTest(encoded=encoded):
@@ -912,9 +1152,13 @@ class InputPermissionTests(unittest.IsolatedAsyncioTestCase):
                 with patch("joydance.games.justdance_abstract.logger"):
                     await game.on_message(json.dumps(replacement))
                 self.assertEqual(await game.preprocess_command(Command.ACCEPT), (None, None))
-                self.assertEqual(await game.preprocess_command(Command.RIGHT), (
-                    "JD_Input_PhoneCommandData", {"input": 9},
-                ))
+                self.assertEqual(
+                    await game.preprocess_command(Command.RIGHT),
+                    (
+                        "JD_Input_PhoneCommandData",
+                        {"input": 9},
+                    ),
+                )
         for invalid_table in (None, [], "invalid"):
             with self.subTest(available_input=invalid_table):
                 with patch("joydance.games.v2.game.logger"):
@@ -925,20 +1169,41 @@ class InputPermissionTests(unittest.IsolatedAsyncioTestCase):
         game = self.make_game(JustDanceGameV2)
         await game.on_message(json.dumps(menu_setup()))
         await self.message(game, "InputSetup_ConsoleCommandData", isEnabled=False)
-        await game.on_message(json.dumps(input_collection({
-            "VALID": {"__class": "JD_Input_PhoneCommandData", "input": 185785632},
-        })))
+        await game.on_message(
+            json.dumps(
+                input_collection(
+                    {
+                        "VALID": {"__class": "JD_Input_PhoneCommandData", "input": 185785632},
+                    }
+                )
+            )
+        )
         self.assertEqual(await game.preprocess_command(Command.ACCEPT), (None, None))
         await self.message(game, "InputSetup_ConsoleCommandData", isEnabled=True)
-        await self.message(game, "JD_PhoneUiShortcutData", shortcuts=[{
-            "__class": "JD_PhoneAction_Shortcut", "shortcutType": Command.UPLOAD.value,
-        }])
-        self.assertEqual(await game.preprocess_command(Command.UPLOAD), (
-            "JD_Custom_PhoneCommandData", {"identifier": Command.UPLOAD.value},
-        ))
-        self.assertEqual(await game.preprocess_command(Command.ACCEPT), (
-            "JD_Input_PhoneCommandData", {"input": 185785632},
-        ))
+        await self.message(
+            game,
+            "JD_PhoneUiShortcutData",
+            shortcuts=[
+                {
+                    "__class": "JD_PhoneAction_Shortcut",
+                    "shortcutType": Command.UPLOAD.value,
+                }
+            ],
+        )
+        self.assertEqual(
+            await game.preprocess_command(Command.UPLOAD),
+            (
+                "JD_Custom_PhoneCommandData",
+                {"identifier": Command.UPLOAD.value},
+            ),
+        )
+        self.assertEqual(
+            await game.preprocess_command(Command.ACCEPT),
+            (
+                "JD_Input_PhoneCommandData",
+                {"input": 185785632},
+            ),
+        )
         game.should_start_accelerometer = True
         self.assertEqual(await game.preprocess_command(Command.ACCEPT), (None, None))
         self.assertEqual(await game.preprocess_command(Command.PAUSE), ("JD_Pause_PhoneCommandData", {}))
@@ -948,46 +1213,80 @@ class InputPermissionTests(unittest.IsolatedAsyncioTestCase):
         legacy = self.make_game(JustDanceGameV1)
         for game, value in ((first, 7), (second, 9), (legacy, 11)):
             await game.on_message(json.dumps(menu_setup()))
-            await game.on_message(json.dumps(input_collection({
-                "VALID": {"__class": "JD_Input_PhoneCommandData", "input": value},
-            })))
+            await game.on_message(
+                json.dumps(
+                    input_collection(
+                        {
+                            "VALID": {"__class": "JD_Input_PhoneCommandData", "input": value},
+                        }
+                    )
+                )
+            )
         self.assertEqual(await first.preprocess_command(Command.ACCEPT), ("JD_Input_PhoneCommandData", {"input": 7}))
         self.assertEqual(await second.preprocess_command(Command.ACCEPT), ("JD_Input_PhoneCommandData", {"input": 9}))
-        self.assertEqual(await legacy.preprocess_command(Command.ACCEPT), (
-            "ValidateAction_PhoneCommandData", {"rowIndex": 0, "itemIndex": 0, "actionIndex": 0},
-        ))
+        self.assertEqual(
+            await legacy.preprocess_command(Command.ACCEPT),
+            (
+                "ValidateAction_PhoneCommandData",
+                {"rowIndex": 0, "itemIndex": 0, "actionIndex": 0},
+            ),
+        )
 
     async def test_v2_mappings_survive_screen_and_popup_changes_but_reset_on_disconnect(self):
         game = self.make_game(JustDanceGameV2)
-        await game.on_message(json.dumps(input_collection({
-            "VALID": {"__class": "JD_Input_PhoneCommandData", "input": 185785632},
-        })))
+        await game.on_message(
+            json.dumps(
+                input_collection(
+                    {
+                        "VALID": {"__class": "JD_Input_PhoneCommandData", "input": 185785632},
+                    }
+                )
+            )
+        )
         for is_popup in (False, True):
             setup = menu_setup()
             setup["isPopup"] = is_popup
             await game.on_message(json.dumps(setup))
-            self.assertEqual(await game.preprocess_command(Command.ACCEPT), (
-                "JD_Input_PhoneCommandData", {"input": 185785632},
-            ))
+            self.assertEqual(
+                await game.preprocess_command(Command.ACCEPT),
+                (
+                    "JD_Input_PhoneCommandData",
+                    {"input": 185785632},
+                ),
+            )
         await self.message(game, "JD_ClosePopup_ConsoleCommandData")
-        self.assertEqual(await game.preprocess_command(Command.ACCEPT), (
-            "JD_Input_PhoneCommandData", {"input": 185785632},
-        ))
+        self.assertEqual(
+            await game.preprocess_command(Command.ACCEPT),
+            (
+                "JD_Input_PhoneCommandData",
+                {"input": 185785632},
+            ),
+        )
         game.controller.set_accel_collection = Mock()
         game.controller.set_player_led = AsyncMock()
         await game.disconnect(should_reconnect=False)
         await game.on_message(json.dumps(menu_setup()))
-        self.assertEqual(await game.preprocess_command(Command.ACCEPT), (
-            "JD_Input_PhoneCommandData", {"input": Command.ACCEPT.value},
-        ))
+        self.assertEqual(
+            await game.preprocess_command(Command.ACCEPT),
+            (
+                "JD_Input_PhoneCommandData",
+                {"input": Command.ACCEPT.value},
+            ),
+        )
 
     async def test_v2_mapping_update_discards_presses_for_the_previous_mapping(self):
         game = self.make_game(JustDanceGameV2)
         await game.on_message(json.dumps(menu_setup()))
         game.controller.joycon.joycon_button_event("a", 1)
-        await game.on_message(json.dumps(input_collection({
-            "VALID": {"__class": "JD_Input_PhoneCommandData", "input": 185785632},
-        })))
+        await game.on_message(
+            json.dumps(
+                input_collection(
+                    {
+                        "VALID": {"__class": "JD_Input_PhoneCommandData", "input": 185785632},
+                    }
+                )
+            )
+        )
         self.assertFalse(game.controller.joycon._events_buffer)
 
     async def test_v2_button_press_sends_the_supplied_command_on_the_socket(self):
@@ -1017,9 +1316,16 @@ class InputPermissionTests(unittest.IsolatedAsyncioTestCase):
                     if enabled is not None:
                         setup["setupData"]["mainCarousel"]["isEnabled"] = enabled
                     await game.on_message(json.dumps(setup))
-                    await self.message(game, "JD_PhoneUiShortcutData", shortcuts=[{
-                        "__class": "JD_PhoneAction_Shortcut", "shortcutType": Command.UPLOAD.value,
-                    }])
+                    await self.message(
+                        game,
+                        "JD_PhoneUiShortcutData",
+                        shortcuts=[
+                            {
+                                "__class": "JD_PhoneAction_Shortcut",
+                                "shortcutType": Command.UPLOAD.value,
+                            }
+                        ],
+                    )
                     await self.message(game, "InputSetup_ConsoleCommandData", isEnabled=True)
                     self.assertEqual(game.is_input_allowed, enabled is not False)
                     self.assertEqual(game.is_command_allowed(Command.ACCEPT), enabled is not False)
@@ -1047,8 +1353,13 @@ class InputPermissionTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(game.is_command_allowed(Command.ACCEPT), enabled is True)
                     expected = (None, None)
                     if enabled:
-                        expected = (action["__class"], {"identifier": "SELECT_ITEM"}) if explicit_action else (
-                            "ValidateAction_PhoneCommandData", {"rowIndex": 0, "itemIndex": 0, "actionIndex": 0},
+                        expected = (
+                            (action["__class"], {"identifier": "SELECT_ITEM"})
+                            if explicit_action
+                            else (
+                                "ValidateAction_PhoneCommandData",
+                                {"rowIndex": 0, "itemIndex": 0, "actionIndex": 0},
+                            )
                         )
                     self.assertEqual(await game.preprocess_command(Command.ACCEPT), expected)
 
@@ -1059,12 +1370,18 @@ class InputPermissionTests(unittest.IsolatedAsyncioTestCase):
         setup["setupData"]["mainCarousel"]["rows"][1]["items"][0]["isEnabled"] = False
         await game.on_message(json.dumps(setup))
         for direction, expected_allowed in (
-            (Command.RIGHT, True), (Command.LEFT, False), (Command.DOWN, False),
+            (Command.RIGHT, True),
+            (Command.LEFT, False),
+            (Command.DOWN, False),
         ):
             self.assertIsNotNone((await game.preprocess_command(direction))[0])
             self.assertEqual(game.is_command_allowed(Command.ACCEPT), expected_allowed)
-        await self.message(game, "InputSetup_ConsoleCommandData", isEnabled=True,
-                           carouselPosSetup={"rowIndex": 0, "itemIndex": 1, "actionIndex": 0})
+        await self.message(
+            game,
+            "InputSetup_ConsoleCommandData",
+            isEnabled=True,
+            carouselPosSetup={"rowIndex": 0, "itemIndex": 1, "actionIndex": 0},
+        )
         self.assertTrue(game.is_command_allowed(Command.ACCEPT))
 
     async def test_popup_and_replacement_setup_keep_item_permissions_scoped(self):
@@ -1089,27 +1406,49 @@ class InputPermissionTests(unittest.IsolatedAsyncioTestCase):
         setup = menu_setup()
         item = setup["setupData"]["mainCarousel"]["rows"][0]["items"][0]
         item["isLocked"] = 1
-        item["actions"] = [{"command": json.dumps({"root": {
-            "__class": "JD_Custom_PhoneCommandData", "identifier": "OPEN_OFFER",
-        }})}]
+        item["actions"] = [
+            {
+                "command": json.dumps(
+                    {
+                        "root": {
+                            "__class": "JD_Custom_PhoneCommandData",
+                            "identifier": "OPEN_OFFER",
+                        }
+                    }
+                )
+            }
+        ]
         await game.on_message(json.dumps(setup))
-        self.assertEqual(await game.preprocess_command(Command.ACCEPT), (
-            "JD_Custom_PhoneCommandData", {"identifier": "OPEN_OFFER"},
-        ))
+        self.assertEqual(
+            await game.preprocess_command(Command.ACCEPT),
+            (
+                "JD_Custom_PhoneCommandData",
+                {"identifier": "OPEN_OFFER"},
+            ),
+        )
 
     async def test_disabled_item_confirmation_is_discarded_before_moving_to_enabled_item(self):
         game = self.make_game(JustDanceGameV1)
         setup = menu_setup()
         setup["setupData"]["mainCarousel"]["rows"][0]["items"][0]["isEnabled"] = False
         await game.on_message(json.dumps(setup))
-        sent_times = await self.run_input_frames(game, [
-            (0, "a", None), (0.05, None, Command.RIGHT), (0.1, None, None), (0.15, "a", None),
-        ])
+        sent_times = await self.run_input_frames(
+            game,
+            [
+                (0, "a", None),
+                (0.05, None, Command.RIGHT),
+                (0.1, None, None),
+                (0.15, "a", None),
+            ],
+        )
         self.assertEqual(sent_times, [0.05, 0.15])
-        self.assertEqual([call.args for call in game.send_message.await_args_list], [
-            ("ChangeItem_PhoneCommandData", {"rowIndex": 0, "itemIndex": 1}),
-            ("ValidateAction_PhoneCommandData", {"rowIndex": 0, "itemIndex": 1, "actionIndex": 0}),
-        ])
+        self.assertEqual(
+            [call.args for call in game.send_message.await_args_list],
+            [
+                ("ChangeItem_PhoneCommandData", {"rowIndex": 0, "itemIndex": 1}),
+                ("ValidateAction_PhoneCommandData", {"rowIndex": 0, "itemIndex": 1, "actionIndex": 0}),
+            ],
+        )
 
     async def test_navigation_and_shortcut_permissions_are_independent(self):
         for game_class in (JustDanceGameV1, JustDanceGameV2):
@@ -1117,22 +1456,33 @@ class InputPermissionTests(unittest.IsolatedAsyncioTestCase):
                 with self.subTest(protocol=game_class.__name__, message=navigation_message):
                     game = self.make_game(game_class)
                     await game.on_message(json.dumps(menu_setup()))
-                    await self.message(game, "JD_PhoneUiShortcutData", shortcuts=[{
-                        "__class": "JD_PhoneAction_Shortcut", "shortcutType": Command.UPLOAD.value,
-                    }])
+                    await self.message(
+                        game,
+                        "JD_PhoneUiShortcutData",
+                        shortcuts=[
+                            {
+                                "__class": "JD_PhoneAction_Shortcut",
+                                "shortcutType": Command.UPLOAD.value,
+                            }
+                        ],
+                    )
                     await self.message(game, navigation_message, isEnabled=False)
                     await self.message(game, "ShortcutSetup_ConsoleCommandData", isEnabled=True)
                     self.assertFalse(game.is_input_allowed)
                     self.assertEqual(await game.preprocess_command(Command.RIGHT), (None, None))
                     self.assertEqual(await game.preprocess_command(Command.ACCEPT), (None, None))
                     expected = (
-                        (None, None) if navigation_message == "InputSetup_ConsoleCommandData" else (
-                            "JD_Custom_PhoneCommandData", {"identifier": Command.UPLOAD.value},
+                        (None, None)
+                        if navigation_message == "InputSetup_ConsoleCommandData"
+                        else (
+                            "JD_Custom_PhoneCommandData",
+                            {"identifier": Command.UPLOAD.value},
                         )
                     )
                     self.assertEqual(await game.preprocess_command(Command.UPLOAD), expected)
                     other_message = (
-                        "EnableCarousel_ConsoleCommandData" if navigation_message == "InputSetup_ConsoleCommandData"
+                        "EnableCarousel_ConsoleCommandData"
+                        if navigation_message == "InputSetup_ConsoleCommandData"
                         else "InputSetup_ConsoleCommandData"
                     )
                     await self.message(game, other_message, isEnabled=True)
@@ -1157,13 +1507,23 @@ class InputPermissionTests(unittest.IsolatedAsyncioTestCase):
                     lobby = {"coaches": [{}, {}]}
                     if start_button is not None:
                         lobby["startButton"] = {
-                            **start_button, "actions": [{"command": json.dumps({
-                                "root": {"__class": "JD_StartGame_PhoneCommandData"},
-                            })}],
+                            **start_button,
+                            "actions": [
+                                {
+                                    "command": json.dumps(
+                                        {
+                                            "root": {"__class": "JD_StartGame_PhoneCommandData"},
+                                        }
+                                    )
+                                }
+                            ],
                         }
-                    await self.message(game, "JD_PhoneUiSetupData", inputSetup={"isEnabled": True},
-                                       setupData={"lobbySetup": lobby})
-                    self.assertEqual(game.is_command_allowed(Command.ACCEPT), bool(start_button and start_button["isEnabled"]))
+                    await self.message(
+                        game, "JD_PhoneUiSetupData", inputSetup={"isEnabled": True}, setupData={"lobbySetup": lobby}
+                    )
+                    self.assertEqual(
+                        game.is_command_allowed(Command.ACCEPT), bool(start_button and start_button["isEnabled"])
+                    )
                     if not game.is_lobby_start_allowed:
                         self.assertEqual(await game.preprocess_command(Command.ACCEPT), (None, None))
                     await self.message(game, "JD_EnableLobbyStartbutton_ConsoleCommandData", isEnabled=False)
@@ -1183,9 +1543,16 @@ class InputPermissionTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(protocol=game_class.__name__):
                 game = self.make_game(game_class)
                 await game.on_message(json.dumps(menu_setup((Command.UPLOAD,))))
-                await self.message(game, "JD_PhoneUiShortcutData", shortcuts=[{
-                    "__class": "JD_PhoneAction_Shortcut", "shortcutType": Command.UPLOAD.value,
-                }])
+                await self.message(
+                    game,
+                    "JD_PhoneUiShortcutData",
+                    shortcuts=[
+                        {
+                            "__class": "JD_PhoneAction_Shortcut",
+                            "shortcutType": Command.UPLOAD.value,
+                        }
+                    ],
+                )
                 main_shortcuts = game.available_shortcuts.copy()
                 popup = menu_setup()
                 popup["isPopup"] = True
@@ -1219,15 +1586,23 @@ class InputPermissionTests(unittest.IsolatedAsyncioTestCase):
             popup["isPopup"] = True
             await game.on_message(json.dumps(popup))
             self.assertFalse(game.is_in_lobby)
-            self.assertEqual(await game.preprocess_command(Command.RIGHT), (
-                "ChangeItem_PhoneCommandData", {"rowIndex": 0, "itemIndex": 1},
-            ))
+            self.assertEqual(
+                await game.preprocess_command(Command.RIGHT),
+                (
+                    "ChangeItem_PhoneCommandData",
+                    {"rowIndex": 0, "itemIndex": 1},
+                ),
+            )
         await self.message(game, "JD_ClosePopup_ConsoleCommandData")
         self.assertTrue(game.is_in_lobby)
         self.assertEqual(game.coach_id, 1)
-        self.assertEqual(await game.preprocess_command(Command.RIGHT), (
-            "JD_ChangeCoach_PhoneCommandData", {"coachId": 2},
-        ))
+        self.assertEqual(
+            await game.preprocess_command(Command.RIGHT),
+            (
+                "JD_ChangeCoach_PhoneCommandData",
+                {"coachId": 2},
+            ),
+        )
         self.assertEqual(await game.preprocess_command(Command.ACCEPT), (None, None))
 
     async def test_shortcut_updates_target_the_main_screen_popup_or_active_layer(self):
@@ -1239,13 +1614,29 @@ class InputPermissionTests(unittest.IsolatedAsyncioTestCase):
                 popup["isPopup"] = True
                 await game.on_message(json.dumps(popup))
                 for target in ({}, {"applyOnPopup": True}):
-                    await self.message(game, "JD_PhoneUiShortcutData", **target, shortcuts=[{
-                        "__class": "JD_PhoneAction_Shortcut", "shortcutType": Command.SKIP.value,
-                    }])
+                    await self.message(
+                        game,
+                        "JD_PhoneUiShortcutData",
+                        **target,
+                        shortcuts=[
+                            {
+                                "__class": "JD_PhoneAction_Shortcut",
+                                "shortcutType": Command.SKIP.value,
+                            }
+                        ],
+                    )
                     self.assertEqual(game.available_shortcuts, {Command.SKIP})
-                await self.message(game, "JD_PhoneUiShortcutData", applyOnPopup=False, shortcuts=[{
-                    "__class": "JD_PhoneAction_Shortcut", "shortcutType": Command.UPLOAD.value,
-                }])
+                await self.message(
+                    game,
+                    "JD_PhoneUiShortcutData",
+                    applyOnPopup=False,
+                    shortcuts=[
+                        {
+                            "__class": "JD_PhoneAction_Shortcut",
+                            "shortcutType": Command.UPLOAD.value,
+                        }
+                    ],
+                )
                 self.assertEqual(game.available_shortcuts, {Command.SKIP})
                 self.assertEqual(game.controller.available_shortcuts, {Command.SKIP})
                 await self.message(game, "JD_ClosePopup_ConsoleCommandData")
@@ -1258,12 +1649,22 @@ class InputPermissionTests(unittest.IsolatedAsyncioTestCase):
         popup = menu_setup()
         popup["isPopup"] = True
         await game.on_message(json.dumps(popup))
-        await self.message(game, "InputSetup_ConsoleCommandData", isEnabled=False, applyOnPopup=False,
-                           carouselPosSetup={"rowIndex": 1, "itemIndex": 0, "actionIndex": 0})
+        await self.message(
+            game,
+            "InputSetup_ConsoleCommandData",
+            isEnabled=False,
+            applyOnPopup=False,
+            carouselPosSetup={"rowIndex": 1, "itemIndex": 0, "actionIndex": 0},
+        )
         self.assertEqual(game.row_num, 0)
         self.assertTrue(game.is_input_allowed)
-        await self.message(game, "InputSetup_ConsoleCommandData", isEnabled=True, applyOnPopup=True,
-                           carouselPosSetup={"rowIndex": 0, "itemIndex": 1, "actionIndex": 0})
+        await self.message(
+            game,
+            "InputSetup_ConsoleCommandData",
+            isEnabled=True,
+            applyOnPopup=True,
+            carouselPosSetup={"rowIndex": 0, "itemIndex": 1, "actionIndex": 0},
+        )
         self.assertEqual(game.col_num_per_row_id[0], 1)
         await self.message(game, "JD_ClosePopup_ConsoleCommandData")
         self.assertEqual(game.row_num, 1)
@@ -1281,9 +1682,13 @@ class InputPermissionTests(unittest.IsolatedAsyncioTestCase):
                 self.assertFalse(game.is_search_opened)
                 await self.message(game, "JD_ClosePopup_ConsoleCommandData")
                 self.assertFalse(game.is_search_opened)
-                self.assertEqual(await game.preprocess_command(Command.BACK), (
-                    "JD_Custom_PhoneCommandData", {"identifier": Command.BACK.value},
-                ))
+                self.assertEqual(
+                    await game.preprocess_command(Command.BACK),
+                    (
+                        "JD_Custom_PhoneCommandData",
+                        {"identifier": Command.BACK.value},
+                    ),
+                )
 
     async def test_keyboard_survives_partial_popup_input_updates(self):
         for game_class in (JustDanceGameV1, JustDanceGameV2):
@@ -1292,15 +1697,21 @@ class InputPermissionTests(unittest.IsolatedAsyncioTestCase):
                 await self.message(game, "JD_OpenPhoneKeyboard_ConsoleCommandData")
                 await self.message(game, "JD_PhoneUiSetupData", isPopup=True, inputSetup={"isEnabled": False})
                 self.assertTrue(game.is_search_opened)
-                self.assertEqual(await game.preprocess_command(Command.BACK), (
-                    "JD_CancelKeyboard_PhoneCommandData", {},
-                ))
+                self.assertEqual(
+                    await game.preprocess_command(Command.BACK),
+                    (
+                        "JD_CancelKeyboard_PhoneCommandData",
+                        {},
+                    ),
+                )
 
     async def test_controllers_cancel_keyboard_with_navigation_disabled(self):
         for game_class in (JustDanceGameV1, JustDanceGameV2):
             for product_id, button in (
-                (JOYCON_L_PRODUCT_ID, "down"), (JOYCON_R_PRODUCT_ID, "b"),
-                (JOYCON_PRO_PRODUCT_ID, "b"), (JOYCON_PRO_PRODUCT_ID, "minus"),
+                (JOYCON_L_PRODUCT_ID, "down"),
+                (JOYCON_R_PRODUCT_ID, "b"),
+                (JOYCON_PRO_PRODUCT_ID, "b"),
+                (JOYCON_PRO_PRODUCT_ID, "minus"),
             ):
                 with self.subTest(protocol=game_class.__name__, controller=product_id, button=button):
                     game = self.make_game(game_class)
@@ -1331,10 +1742,14 @@ class InputPermissionTests(unittest.IsolatedAsyncioTestCase):
                 game = self.make_game(game_class)
                 game.ws = SimpleNamespace(state=State.OPEN, send=AsyncMock())
                 with self.assertLogs("joydance", level="DEBUG") as logs:
-                    await game.send_message("JD_SubmitKeyboard_PhoneCommandData", {"keyboardOutput": "private-test-input"})
+                    await game.send_message(
+                        "JD_SubmitKeyboard_PhoneCommandData", {"keyboardOutput": "private-test-input"}
+                    )
                 self.assertNotIn("private-test-input", "\n".join(logs.output))
                 self.assertIn("JD_SubmitKeyboard_PhoneCommandData", "\n".join(logs.output))
-                self.assertEqual(json.loads(game.ws.send.await_args.args[0])["root"]["keyboardOutput"], "private-test-input")
+                self.assertEqual(
+                    json.loads(game.ws.send.await_args.args[0])["root"]["keyboardOutput"], "private-test-input"
+                )
 
     async def test_permissions_are_independent_for_each_controller(self):
         for game_class in (JustDanceGameV1, JustDanceGameV2):
@@ -1411,10 +1826,15 @@ class InputPermissionTests(unittest.IsolatedAsyncioTestCase):
                     game = self.make_game(game_class)
                     game.controller.product_id = product_id
                     await game.on_message(json.dumps(menu_setup()))
-                    sent_times = await self.run_input_frames(game, [
-                        (0, button, None), (0.05, button, None), (0.1, button, None),
-                        (0.15, None, None),
-                    ])
+                    sent_times = await self.run_input_frames(
+                        game,
+                        [
+                            (0, button, None),
+                            (0.05, button, None),
+                            (0.1, button, None),
+                            (0.15, None, None),
+                        ],
+                    )
                     self.assertEqual(sent_times, [0, 0.05, 0.1])
                     self.assertFalse(game.controller.joycon._events_buffer)
 
@@ -1423,13 +1843,16 @@ class InputPermissionTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(protocol=game_class.__name__):
                 game = self.make_game(game_class)
                 await game.on_message(json.dumps(menu_setup()))
-                sent_times = await self.run_input_frames(game, [
-                    (0, None, Command.RIGHT),
-                    (0.05, "a", Command.RIGHT),
-                    (0.1, "a", Command.RIGHT),
-                    (0.2, None, Command.RIGHT),
-                    (0.24, None, Command.RIGHT),
-                ])
+                sent_times = await self.run_input_frames(
+                    game,
+                    [
+                        (0, None, Command.RIGHT),
+                        (0.05, "a", Command.RIGHT),
+                        (0.1, "a", Command.RIGHT),
+                        (0.2, None, Command.RIGHT),
+                        (0.24, None, Command.RIGHT),
+                    ],
+                )
                 self.assertEqual(sent_times, [0, 0.05, 0.1, 0.24])
                 if game_class is JustDanceGameV1:
                     expected = [
@@ -1439,9 +1862,15 @@ class InputPermissionTests(unittest.IsolatedAsyncioTestCase):
                         ("ChangeItem_PhoneCommandData", {"rowIndex": 0, "itemIndex": 0}),
                     ]
                 else:
-                    expected = [("JD_Input_PhoneCommandData", {"input": cmd.value}) for cmd in (
-                        Command.RIGHT, Command.ACCEPT, Command.ACCEPT, Command.RIGHT,
-                    )]
+                    expected = [
+                        ("JD_Input_PhoneCommandData", {"input": cmd.value})
+                        for cmd in (
+                            Command.RIGHT,
+                            Command.ACCEPT,
+                            Command.ACCEPT,
+                            Command.RIGHT,
+                        )
+                    ]
                 self.assertEqual([call.args for call in game.send_message.await_args_list], expected)
 
     async def test_held_joystick_movement_repeats_only_after_delay(self):
@@ -1449,9 +1878,9 @@ class InputPermissionTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(protocol=game_class.__name__):
                 game = self.make_game(game_class)
                 await game.on_message(json.dumps(menu_setup()))
-                sent_times = await self.run_input_frames(game, [
-                    (now, None, Command.RIGHT) for now in (0, 0.1, 0.22, 0.24, 0.44, 0.48)
-                ])
+                sent_times = await self.run_input_frames(
+                    game, [(now, None, Command.RIGHT) for now in (0, 0.1, 0.22, 0.24, 0.44, 0.48)]
+                )
                 self.assertEqual(sent_times, [0, 0.24, 0.48])
 
     async def test_joystick_release_and_direction_change_reset_repeat_delay(self):
@@ -1459,13 +1888,16 @@ class InputPermissionTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(protocol=game_class.__name__):
                 game = self.make_game(game_class)
                 await game.on_message(json.dumps(menu_setup()))
-                sent_times = await self.run_input_frames(game, [
-                    (0, None, Command.RIGHT),
-                    (0.05, "a", None),
-                    (0.1, None, Command.RIGHT),
-                    (0.15, None, Command.LEFT),
-                    (0.2, None, Command.LEFT),
-                ])
+                sent_times = await self.run_input_frames(
+                    game,
+                    [
+                        (0, None, Command.RIGHT),
+                        (0.05, "a", None),
+                        (0.1, None, Command.RIGHT),
+                        (0.15, None, Command.LEFT),
+                        (0.2, None, Command.LEFT),
+                    ],
+                )
                 self.assertEqual(sent_times, [0, 0.05, 0.1, 0.15])
 
     async def test_button_press_does_not_delay_first_joystick_movement(self):
@@ -1473,9 +1905,14 @@ class InputPermissionTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(protocol=game_class.__name__):
                 game = self.make_game(game_class)
                 await game.on_message(json.dumps(menu_setup()))
-                sent_times = await self.run_input_frames(game, [
-                    (0, "a", None), (0.05, None, Command.RIGHT), (0.1, None, Command.RIGHT),
-                ])
+                sent_times = await self.run_input_frames(
+                    game,
+                    [
+                        (0, "a", None),
+                        (0.05, None, Command.RIGHT),
+                        (0.1, None, Command.RIGHT),
+                    ],
+                )
                 self.assertEqual(sent_times, [0, 0.05])
 
 

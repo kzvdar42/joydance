@@ -93,19 +93,25 @@ class RumbleEncodingTests(unittest.TestCase):
     def test_two_band_rumble_encodes_bands_independently_and_respects_disabled_state(self):
         device = Mock(write=Mock(side_effect=len))
         self.controller._joycon_device = device
-        low = self.controller.encode_rumble_data(200, .175)
-        high = self.controller.encode_rumble_data(640, .65)
-        self.controller.rumble_two_band(200, .175, 640, .65)
-        self.assertEqual(device.write.call_args.args[0], b'\x10\x00' + (high[:2] + low[2:4]) * 2)
+        low = self.controller.encode_rumble_data(200, 0.175)
+        high = self.controller.encode_rumble_data(640, 0.65)
+        self.controller.rumble_two_band(200, 0.175, 640, 0.65)
+        self.assertEqual(device.write.call_args.args[0], b"\x10\x00" + (high[:2] + low[2:4]) * 2)
         self.controller.rumble_enabled = False
         self.assertEqual(device.write.call_args.args[0][2:], JoyCon._RUMBLE_DATA)
         device.write.reset_mock()
-        self.controller.rumble_two_band(200, .175, 640, .65)
+        self.controller.rumble_two_band(200, 0.175, 640, 0.65)
         device.write.assert_not_called()
 
     def test_failed_and_short_writes_raise(self):
-        for command, returned in ((b"\x10", -1), (b"\x10", 0), (b"\x10", 9),
-                                  (b"\x01", -1), (b"\x01", 0), (b"\x01", 48)):
+        for command, returned in (
+            (b"\x10", -1),
+            (b"\x10", 0),
+            (b"\x10", 9),
+            (b"\x01", -1),
+            (b"\x01", 0),
+            (b"\x01", 48),
+        ):
             device = Mock(write=Mock(return_value=returned), error=Mock(return_value="mock HID error"))
             self.controller._joycon_device = device
             with (

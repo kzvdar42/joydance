@@ -37,7 +37,9 @@ def _parse_console(info, address):
         name = info.get("consoleName")
         return {
             "name": name[:100] if isinstance(name, str) and name.strip() else title[:100],
-            "protocol": "v1", "console_ip_addr": urlparse(url).hostname, "console_url": url,
+            "protocol": "v1",
+            "console_ip_addr": urlparse(url).hostname,
+            "console_url": url,
         }
     return None
 
@@ -72,7 +74,7 @@ async def discovery_replies(host_ip):
                         continue
                     try:
                         info = json.loads(packet)
-                    except (ValueError, RecursionError):
+                    except ValueError, RecursionError:
                         continue
                     if isinstance(info, dict) and is_local_ipv4(peer[0]):
                         yield info, peer[0]
@@ -110,7 +112,8 @@ async def discover_consoles(host_ip):
                 previous["console_urls"].append(console["console_url"])
             previous_uri = urlparse(previous["console_url"])
             if (uri.hostname == host_ip, not is_loopback) > (
-                previous_uri.hostname == host_ip, not IPv4Address(previous_uri.hostname).is_loopback,
+                previous_uri.hostname == host_ip,
+                not IPv4Address(previous_uri.hostname).is_loopback,
             ):
                 previous.update(console)
     return list(consoles.values())

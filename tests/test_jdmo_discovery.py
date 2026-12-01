@@ -13,43 +13,86 @@ from joydance.games.v2 import jdmo_pairing
 
 class ConsoleDiscoveryParsingTests(unittest.TestCase):
     def test_legacy_relay_preserves_the_game_address_port_and_path(self):
-        console = discovery._parse_console({
-            "protocol": "v1.phonescoring.jd.ubisoft.com", "titleId": "JD2017-PC",
-            "consoleName": "Living room", "pairingUrl": "http://192.168.1.8:9000/game/?token=123",
-        }, "192.168.1.9")
-        self.assertEqual(console, {
-            "name": "Living room", "protocol": "v1", "console_ip_addr": "192.168.1.8",
-            "console_url": "ws://192.168.1.8:9000/game/smartphone?token=123",
-        })
+        console = discovery._parse_console(
+            {
+                "protocol": "v1.phonescoring.jd.ubisoft.com",
+                "titleId": "JD2017-PC",
+                "consoleName": "Living room",
+                "pairingUrl": "http://192.168.1.8:9000/game/?token=123",
+            },
+            "192.168.1.9",
+        )
+        self.assertEqual(
+            console,
+            {
+                "name": "Living room",
+                "protocol": "v1",
+                "console_ip_addr": "192.168.1.8",
+                "console_url": "ws://192.168.1.8:9000/game/smartphone?token=123",
+            },
+        )
 
     def test_legacy_reply_without_url_uses_sender(self):
-        console = discovery._parse_console({
-            "protocol": "v1.phonescoring.jd.ubisoft.com", "titleId": "JD2017-PC",
-        }, "192.168.1.8")
+        console = discovery._parse_console(
+            {
+                "protocol": "v1.phonescoring.jd.ubisoft.com",
+                "titleId": "JD2017-PC",
+            },
+            "192.168.1.8",
+        )
         self.assertEqual(console["console_url"], "ws://192.168.1.8:8080/smartphone")
         self.assertEqual(console["name"], "JD2017-PC")
 
     def test_v2_relay_returns_only_a_code_not_a_direct_game_address(self):
-        console = discovery._parse_console({
-            "protocol": "v2.phonescoring.jd.ubisoft.com", "pairingCode": "012345",
-            "pairingUrl": "ws://untrusted.example", "consoleName": ["invalid"],
-        }, "192.168.1.9")
+        console = discovery._parse_console(
+            {
+                "protocol": "v2.phonescoring.jd.ubisoft.com",
+                "pairingCode": "012345",
+                "pairingUrl": "ws://untrusted.example",
+                "consoleName": ["invalid"],
+            },
+            "192.168.1.9",
+        )
         self.assertEqual(console, {"name": "Just Dance", "protocol": "v2", "pairing_code": "012345"})
 
     def test_rejects_malformed_replies_and_nonlocal_legacy_urls(self):
         v1 = {"protocol": "v1.phonescoring.jd.ubisoft.com", "titleId": "JD2017-PC"}
         v2 = {"protocol": "v2.phonescoring.jd.ubisoft.com", "pairingCode": "123456"}
-        for reply in (None, [], {}, {**v1, "titleId": []}, {**v1, "titleId": ""},
-                      {**v2, "protocol": "unknown"}, *({**v2, "pairingCode": code} for code in (
-                          123456, [], None, "12345", "123456\n", "１２３４５６",
-                      ))):
+        for reply in (
+            None,
+            [],
+            {},
+            {**v1, "titleId": []},
+            {**v1, "titleId": ""},
+            {**v2, "protocol": "unknown"},
+            *(
+                {**v2, "pairingCode": code}
+                for code in (
+                    123456,
+                    [],
+                    None,
+                    "12345",
+                    "123456\n",
+                    "１２３４５６",
+                )
+            ),
+        ):
             with self.subTest(reply=reply):
                 self.assertIsNone(discovery._parse_console(reply, "192.168.1.8"))
         for url in (
-            None, [], "ws://8.8.8.8:8080", "ws://example.com:8080", "file:///etc/passwd",
-            "ws://192.168.1.8:0", "ws://192.168.1.8:65536", "ws://192.168.1.8:bad",
-            "ws://user:pass@192.168.1.8:8080", "ws://192.168.1.8:8080/#fragment",
-            "ws://[invalid", " ws://192.168.1.8:8080", "ws://192.168.1.8/\npath",
+            None,
+            [],
+            "ws://8.8.8.8:8080",
+            "ws://example.com:8080",
+            "file:///etc/passwd",
+            "ws://192.168.1.8:0",
+            "ws://192.168.1.8:65536",
+            "ws://192.168.1.8:bad",
+            "ws://user:pass@192.168.1.8:8080",
+            "ws://192.168.1.8:8080/#fragment",
+            "ws://[invalid",
+            " ws://192.168.1.8:8080",
+            "ws://192.168.1.8/\npath",
         ):
             with self.subTest(url=url):
                 self.assertIsNone(discovery._parse_console({**v1, "pairingUrl": url}, "192.168.1.8"))
@@ -58,10 +101,15 @@ class ConsoleDiscoveryParsingTests(unittest.TestCase):
 
 class ConsoleDiscoveryIdentityTests(unittest.IsolatedAsyncioTestCase):
     def reply(self, address, **changes):
-        return ({
-            "protocol": "v1.phonescoring.jd.ubisoft.com", "titleId": "PC-JD2017",
-            "consoleName": "ROADAR-PC", **changes,
-        }, address)
+        return (
+            {
+                "protocol": "v1.phonescoring.jd.ubisoft.com",
+                "titleId": "PC-JD2017",
+                "consoleName": "ROADAR-PC",
+                **changes,
+            },
+            address,
+        )
 
     async def discover(self, packets, host="192.168.1.8", lookup_error=False):
         async def replies(host_ip):
@@ -70,9 +118,12 @@ class ConsoleDiscoveryIdentityTests(unittest.IsolatedAsyncioTestCase):
 
         with (
             patch.object(discovery, "discovery_replies", side_effect=replies),
-            patch.object(discovery.socket, "gethostbyname_ex",
-                         return_value=("this-pc", [], ["192.168.1.8", "172.19.0.1"]),
-                         side_effect=OSError("No address lookup") if lookup_error else None),
+            patch.object(
+                discovery.socket,
+                "gethostbyname_ex",
+                return_value=("this-pc", [], ["192.168.1.8", "172.19.0.1"]),
+                side_effect=OSError("No address lookup") if lookup_error else None,
+            ),
         ):
             return await discovery.discover_consoles(host)
 
@@ -83,10 +134,14 @@ class ConsoleDiscoveryIdentityTests(unittest.IsolatedAsyncioTestCase):
                 consoles = await self.discover(order)
                 self.assertEqual(len(consoles), 1)
                 self.assertEqual(consoles[0]["console_ip_addr"], "192.168.1.8")
-                self.assertEqual(set(consoles[0]["console_urls"]), {
-                    "ws://127.0.0.1:8080/smartphone", "ws://172.19.0.1:8080/smartphone",
-                    "ws://192.168.1.8:8080/smartphone",
-                })
+                self.assertEqual(
+                    set(consoles[0]["console_urls"]),
+                    {
+                        "ws://127.0.0.1:8080/smartphone",
+                        "ws://172.19.0.1:8080/smartphone",
+                        "ws://192.168.1.8:8080/smartphone",
+                    },
+                )
 
     async def test_non_loopback_address_is_preferred_when_configured_host_is_absent(self):
         consoles = await self.discover([self.reply("127.0.0.1"), self.reply("172.19.0.1")])
@@ -97,20 +152,25 @@ class ConsoleDiscoveryIdentityTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(consoles), 2)
 
     async def test_different_titles_ports_paths_and_queries_stay_separate(self):
-        consoles = await self.discover([
-            self.reply("127.0.0.1"), self.reply("192.168.1.8"),
-            self.reply("192.168.1.8", titleId="PC-JD2018"),
-            self.reply("192.168.1.8", pairingUrl="http://192.168.1.8:9000/"),
-            self.reply("192.168.1.8", pairingUrl="http://192.168.1.8:8080/other/"),
-            self.reply("192.168.1.8", pairingUrl="http://192.168.1.8:8080/?slot=2"),
-        ])
+        consoles = await self.discover(
+            [
+                self.reply("127.0.0.1"),
+                self.reply("192.168.1.8"),
+                self.reply("192.168.1.8", titleId="PC-JD2018"),
+                self.reply("192.168.1.8", pairingUrl="http://192.168.1.8:9000/"),
+                self.reply("192.168.1.8", pairingUrl="http://192.168.1.8:8080/other/"),
+                self.reply("192.168.1.8", pairingUrl="http://192.168.1.8:8080/?slot=2"),
+            ]
+        )
         self.assertEqual(len(consoles), 5)
 
     async def test_relay_sender_does_not_determine_game_identity(self):
-        consoles = await self.discover([
-            self.reply("127.0.0.1", pairingUrl="http://192.168.1.40:8080/"),
-            self.reply("127.0.0.1", pairingUrl="http://192.168.1.41:8080/"),
-        ])
+        consoles = await self.discover(
+            [
+                self.reply("127.0.0.1", pairingUrl="http://192.168.1.40:8080/"),
+                self.reply("127.0.0.1", pairingUrl="http://192.168.1.41:8080/"),
+            ]
+        )
         self.assertEqual(len(consoles), 2)
 
     async def test_address_lookup_failure_does_not_guess_which_remote_ips_are_local(self):
@@ -128,8 +188,11 @@ class JdmoDiscoveryTests(unittest.IsolatedAsyncioTestCase):
             phone.bind(("127.0.0.1", 0))
             self.phone_port = phone.getsockname()[1]
         for name, value in (
-            ("CONSOLE_PORT", self.server.getsockname()[1]), ("PHONE_PORT", self.phone_port),
-            ("DISCOVERY_TIMEOUT", 0.5), ("PROBE_INTERVAL", 0.02), ("_discovery_lock", asyncio.Lock()),
+            ("CONSOLE_PORT", self.server.getsockname()[1]),
+            ("PHONE_PORT", self.phone_port),
+            ("DISCOVERY_TIMEOUT", 0.5),
+            ("PROBE_INTERVAL", 0.02),
+            ("_discovery_lock", asyncio.Lock()),
         ):
             replacement = patch.object(discovery, name, value)
             replacement.start()
@@ -142,9 +205,14 @@ class JdmoDiscoveryTests(unittest.IsolatedAsyncioTestCase):
             async for message in websocket:
                 self.game_messages.append(message)
 
-        self.game_endpoint = await self.enterAsyncContext(serve(
-            game, "127.0.0.1", 0, subprotocols=["v2.phonescoring.jd.ubisoft.com"],
-        ))
+        self.game_endpoint = await self.enterAsyncContext(
+            serve(
+                game,
+                "127.0.0.1",
+                0,
+                subprotocols=["v2.phonescoring.jd.ubisoft.com"],
+            )
+        )
         replacement = patch.object(jdmo_pairing, "GAME_PORT", self.game_endpoint.sockets[0].getsockname()[1])
         replacement.start()
         self.addCleanup(replacement.stop)
@@ -176,7 +244,12 @@ class JdmoDiscoveryTests(unittest.IsolatedAsyncioTestCase):
         task = asyncio.create_task(jdmo_pairing.discover_jdmo_game("123456", "127.0.0.1"))
         self.addAsyncCleanup(self.cancel, task)
         await self.wait_for_probe()
-        for invalid in (b"not json", [], self.reply(code="654321"), self.reply(protocol="v1.phonescoring.jd.ubisoft.com")):
+        for invalid in (
+            b"not json",
+            [],
+            self.reply(code="654321"),
+            self.reply(protocol="v1.phonescoring.jd.ubisoft.com"),
+        ):
             await self.send(invalid)
         await asyncio.sleep(0.02)
         self.assertFalse(task.done())
@@ -192,8 +265,10 @@ class JdmoDiscoveryTests(unittest.IsolatedAsyncioTestCase):
         self.addAsyncCleanup(self.cancel, task)
         await self.wait_for_probe()
         v1 = {
-            "protocol": "v1.phonescoring.jd.ubisoft.com", "titleId": "JD2017-PC",
-            "consoleName": "My PC", "pairingUrl": "http://192.168.1.8:9000/",
+            "protocol": "v1.phonescoring.jd.ubisoft.com",
+            "titleId": "JD2017-PC",
+            "consoleName": "My PC",
+            "pairingUrl": "http://192.168.1.8:9000/",
         }
         for reply in (b"not json", b"\xff", b"[" * 1500 + b"]" * 1500, [], {}, self.reply(), v1, self.reply(), v1):
             await self.send(reply)
@@ -256,7 +331,9 @@ class JdmoDiscoveryTests(unittest.IsolatedAsyncioTestCase):
             relay.bind(("127.0.0.2", 0))
             relay.setblocking(False)
             await asyncio.get_running_loop().sock_sendto(
-                relay, json.dumps(self.reply()).encode(), ("127.0.0.1", self.phone_port),
+                relay,
+                json.dumps(self.reply()).encode(),
+                ("127.0.0.1", self.phone_port),
             )
             await asyncio.sleep(0.02)
             self.assertFalse(task.done())
@@ -279,7 +356,9 @@ class JdmoDiscoveryTests(unittest.IsolatedAsyncioTestCase):
                 relay.setblocking(False)
                 for _ in range(3):
                     await asyncio.get_running_loop().sock_sendto(
-                        relay, json.dumps(self.reply()).encode(), ("127.0.0.1", self.phone_port),
+                        relay,
+                        json.dumps(self.reply()).encode(),
+                        ("127.0.0.1", self.phone_port),
                     )
                 await self.send(self.reply())
                 self.assertEqual(await asyncio.wait_for(task, 1), "127.0.0.1")
@@ -305,7 +384,9 @@ class JdmoDiscoveryTests(unittest.IsolatedAsyncioTestCase):
                 relay.bind(("127.0.0.2", 0))
                 relay.setblocking(False)
                 await asyncio.get_running_loop().sock_sendto(
-                    relay, json.dumps(self.reply()).encode(), ("127.0.0.1", self.phone_port),
+                    relay,
+                    json.dumps(self.reply()).encode(),
+                    ("127.0.0.1", self.phone_port),
                 )
                 await asyncio.wait_for(probing.wait(), 1)
                 await self.send(self.reply())
@@ -334,10 +415,13 @@ class JdmoDiscoveryTests(unittest.IsolatedAsyncioTestCase):
 
         responder = asyncio.create_task(respond())
         try:
-            results = await asyncio.wait_for(asyncio.gather(
-                jdmo_pairing.discover_jdmo_game("123456", "127.0.0.1"),
-                jdmo_pairing.discover_jdmo_game("123456", "127.0.0.1"),
-            ), 1)
+            results = await asyncio.wait_for(
+                asyncio.gather(
+                    jdmo_pairing.discover_jdmo_game("123456", "127.0.0.1"),
+                    jdmo_pairing.discover_jdmo_game("123456", "127.0.0.1"),
+                ),
+                1,
+            )
         finally:
             await self.cancel(responder)
         self.assertEqual(results, ["127.0.0.1", "127.0.0.1"])

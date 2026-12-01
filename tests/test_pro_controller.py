@@ -26,9 +26,7 @@ def calibration_data(side, values):
 
 class ProControllerTests(unittest.TestCase):
     def setUp(self):
-        self.controller = JoyConWrapper(
-            JOYCON_VENDOR_ID, JOYCON_PRO_PRODUCT_ID, "pro-test"
-        )
+        self.controller = JoyConWrapper(JOYCON_VENDOR_ID, JOYCON_PRO_PRODUCT_ID, "pro-test")
         self.joycon = self.controller.joycon
 
     def press(self, button, commands_to_check=None):
@@ -36,9 +34,7 @@ class ProControllerTests(unittest.TestCase):
             return self.controller.get_latest_command(commands_to_check)
 
     def test_pro_is_discovered_and_tracks_both_button_banks(self):
-        self.assertIs(
-            PRODUCT_ID_TO_CONTROLLER_CLASS[JOYCON_PRO_PRODUCT_ID], JoyConWrapper
-        )
+        self.assertIs(PRODUCT_ID_TO_CONTROLLER_CLASS[JOYCON_PRO_PRODUCT_ID], JoyConWrapper)
         report = bytearray(49)
         report[3] = 0xCA  # X, A, R, ZR
         report[4] = 0x03  # Minus, Plus
@@ -125,11 +121,7 @@ class ProControllerTests(unittest.TestCase):
             if address == 0x6046:
                 return calibration_data("right", values["right"])
             if address in (0x6086, 0x6098):
-                return (
-                    bytes(3)
-                    + pack_axes(120 if address == 0x6086 else 180, 0)
-                    + bytes(10)
-                )
+                return bytes(3) + pack_axes(120 if address == 0x6086 else 180, 0) + bytes(10)
             if address == 0x6020:
                 return bytes(6) + b"\x00\x40" * 3 + bytes(12)
             if address == 0x6050:
@@ -151,15 +143,11 @@ class ProControllerTests(unittest.TestCase):
         for invalid in (bytes(9), b"\xff" * 9, bytes(3)):
             with self.subTest(data=invalid):
                 with patch.object(self.joycon, "_spi_flash_read", return_value=invalid):
-                    with self.assertLogs(
-                        "joydance.controllers.joycon.pycon.joycon", level="WARNING"
-                    ):
+                    with self.assertLogs("joydance.controllers.joycon.pycon.joycon", level="WARNING"):
                         self.joycon._read_joycon_data()
                 for side, values in self.joycon.stick_cal.items():
                     self.assertTrue(all(value > 0 for value in values))
-                    self.assertEqual(
-                        self.joycon.get_actual_stick_value(values[2], 0, side), 0
-                    )
+                    self.assertEqual(self.joycon.get_actual_stick_value(values[2], 0, side), 0)
 
     def test_joycons_keep_one_button_bank_and_one_active_stick(self):
         for product_id in (JOYCON_L_PRODUCT_ID, JOYCON_R_PRODUCT_ID):
@@ -171,9 +159,7 @@ class ProControllerTests(unittest.TestCase):
                 report[6:9] = report[9:12] = pack_axes(2000, 2000)
                 joycon._input_report = report
                 self.assertEqual(
-                    joycon.get_status()["analog-sticks"][
-                        "right" if side == "left" else "left"
-                    ],
+                    joycon.get_status()["analog-sticks"]["right" if side == "left" else "left"],
                     {"horizontal": 0, "vertical": 0},
                 )
 
@@ -188,9 +174,18 @@ class ProControllerStateTests(unittest.IsolatedAsyncioTestCase):
 
         controllers = {}
         with (
-            patch("joydance.controllers.base.get_device_ids", new=AsyncMock(return_value=[{
-                "vendor_id": JOYCON_VENDOR_ID, "product_id": JOYCON_PRO_PRODUCT_ID, "serial": "settings-test",
-            }])),
+            patch(
+                "joydance.controllers.base.get_device_ids",
+                new=AsyncMock(
+                    return_value=[
+                        {
+                            "vendor_id": JOYCON_VENDOR_ID,
+                            "product_id": JOYCON_PRO_PRODUCT_ID,
+                            "serial": "settings-test",
+                        }
+                    ]
+                ),
+            ),
             patch.object(JoyConWrapper, "connect", new=connect),
             patch.object(JoyConWrapper, "set_player_led", new=AsyncMock()),
         ):
@@ -312,18 +307,12 @@ class ProControllerStateTests(unittest.IsolatedAsyncioTestCase):
     async def test_missing_grip_colors_fall_back_to_body_color(self):
         for grips in (b"\xff" * 6, b""):
             with self.subTest(grips=grips):
-                controller = JoyConWrapper(
-                    JOYCON_VENDOR_ID, JOYCON_PRO_PRODUCT_ID, "color-test"
-                )
+                controller = JoyConWrapper(JOYCON_VENDOR_ID, JOYCON_PRO_PRODUCT_ID, "color-test")
                 with patch.object(controller.joycon, "_spi_flash_read") as spi:
                     spi.side_effect = lambda address, size: (
-                        bytes((30, 40, 50, 60, 70, 80)) + grips
-                        if address == 0x6050
-                        else bytes(size)
+                        bytes((30, 40, 50, 60, 70, 80)) + grips if address == 0x6050 else bytes(size)
                     )
-                    with self.assertLogs(
-                        "joydance.controllers.joycon.pycon.joycon", level="WARNING"
-                    ):
+                    with self.assertLogs("joydance.controllers.joycon.pycon.joycon", level="WARNING"):
                         controller.joycon._read_joycon_data()
                 controller.joycon._was_state_initialized = True
                 controller.battery_level = AsyncMock(return_value=4)

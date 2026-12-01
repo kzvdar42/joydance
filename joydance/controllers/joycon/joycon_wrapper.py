@@ -4,8 +4,11 @@ import logging
 from .pycon import ButtonEventJoyCon
 from .rumble_patterns import RUMBLE_PATTERNS
 from .pycon.constants import (
-    JOYCON_VENDOR_ID, JOYCON_PRODUCT_IDS,
-    JOYCON_L_PRODUCT_ID, JOYCON_R_PRODUCT_ID, JOYCON_PRO_PRODUCT_ID,
+    JOYCON_VENDOR_ID,
+    JOYCON_PRODUCT_IDS,
+    JOYCON_L_PRODUCT_ID,
+    JOYCON_R_PRODUCT_ID,
+    JOYCON_PRO_PRODUCT_ID,
 )
 from joydance.constants import JoyConButton, Command, BUTTON_MAPPING, PRO_BUTTON_MAPPING
 from joydance.controllers import AbstractControllerWrapper
@@ -15,7 +18,6 @@ logger = logging.getLogger("joydance")
 
 
 class JoyConWrapper(AbstractControllerWrapper):
-
     VENDOR_IDS = {JOYCON_VENDOR_ID}
     PRODUCT_IDS = JOYCON_PRODUCT_IDS
 
@@ -45,12 +47,8 @@ class JoyConWrapper(AbstractControllerWrapper):
             self._state["color"] = "#%02x%02x%02x" % self.color_body
             self._state["color_buttons"] = "#%02x%02x%02x" % self.joycon.color_btn
             if self.is_pro():
-                self._state["color_grip_left"] = "#%02x%02x%02x" % (
-                    self.joycon.color_grip_left or self.color_body
-                )
-                self._state["color_grip_right"] = "#%02x%02x%02x" % (
-                    self.joycon.color_grip_right or self.color_body
-                )
+                self._state["color_grip_left"] = "#%02x%02x%02x" % (self.joycon.color_grip_left or self.color_body)
+                self._state["color_grip_right"] = "#%02x%02x%02x" % (self.joycon.color_grip_right or self.color_body)
         return self._state.copy()
 
     @property
@@ -83,13 +81,14 @@ class JoyConWrapper(AbstractControllerWrapper):
     def is_command_pressed(self, cmd):
         button_mapping = PRO_BUTTON_MAPPING if self.is_pro() else BUTTON_MAPPING
         return self.is_connected() and any(
-            cmd in commands and bool(getattr(self.joycon, button, 0))
-            for button, commands in button_mapping.items()
+            cmd in commands and bool(getattr(self.joycon, button, 0)) for button, commands in button_mapping.items()
         )
 
     def get_latest_command(self, commands_to_check=None):
         available_commands = self.available_shortcuts | {
-            Command.ACCEPT, Command.BACK, Command.PAUSE,
+            Command.ACCEPT,
+            Command.BACK,
+            Command.PAUSE,
         }
         if self.is_pro():
             available_commands |= {Command.UP, Command.RIGHT, Command.DOWN, Command.LEFT}
@@ -264,16 +263,7 @@ class JoyConWrapper(AbstractControllerWrapper):
         if not self._is_battery_level_initialized:
             await self.battery_level()
         # Using pattern from https://en-americas-support.nintendo.com/app/answers/detail/a_id/22424
-        patterns = {
-            1: 1,
-            2: 3,
-            3: 7,
-            4: 15,
-            5: 9,
-            6: 5,
-            7: 13,
-            8: 6
-        }
+        patterns = {1: 1, 2: 3, 3: 7, 4: 15, 5: 9, 6: 5, 7: 13, 8: 6}
         lamp_pattern = patterns.get(player_id, 8)
         try:
             move_to_unassigned = flash and player_id == 0

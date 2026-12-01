@@ -14,17 +14,17 @@ class ButtonEventJoyCon(PythonicJoyCon):
 
         self._previous_stick_l_btn = 0
         self._previous_stick_r_btn = 0
-        self._previous_stick_r  = self._previous_stick_l  = (0, 0)
-        self._previous_r        = self._previous_l        = 0
-        self._previous_zr       = self._previous_zl       = 0
-        self._previous_plus     = self._previous_minus    = 0
-        self._previous_a        = self._previous_right    = 0
-        self._previous_b        = self._previous_down     = 0
-        self._previous_x        = self._previous_up       = 0
-        self._previous_y        = self._previous_left     = 0
-        self._previous_home     = self._previous_capture  = 0
-        self._previous_right_sr = self._previous_left_sr  = 0
-        self._previous_right_sl = self._previous_left_sl  = 0
+        self._previous_stick_r = self._previous_stick_l = (0, 0)
+        self._previous_r = self._previous_l = 0
+        self._previous_zr = self._previous_zl = 0
+        self._previous_plus = self._previous_minus = 0
+        self._previous_a = self._previous_right = 0
+        self._previous_b = self._previous_down = 0
+        self._previous_x = self._previous_up = 0
+        self._previous_y = self._previous_left = 0
+        self._previous_home = self._previous_capture = 0
+        self._previous_right_sr = self._previous_left_sr = 0
+        self._previous_right_sl = self._previous_left_sl = 0
 
         if self.is_left() or self.is_pro():
             self.register_update_hook(self._event_tracking_update_hook_left)

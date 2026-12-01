@@ -27,14 +27,14 @@ class RumbleTests(unittest.IsolatedAsyncioTestCase):
         events.update({index: 51 for index in range(52, 57)})
         events.update({index: 61 for index in range(62, 67)})
         for event, canonical in events.items():
-            controller = JoyConWrapper(JOYCON_VENDOR_ID, JOYCON_R_PRODUCT_ID, 'test')
+            controller = JoyConWrapper(JOYCON_VENDOR_ID, JOYCON_R_PRODUCT_ID, "test")
             self.addCleanup(controller.close)
             now, writes = 0, []
 
             def write(report):
                 nonlocal now
                 writes.append((now, report))
-                now += .001  # HID writes must not add drift to every step.
+                now += 0.001  # HID writes must not add drift to every step.
                 return len(report)
 
             async def sleep(duration):
@@ -45,9 +45,11 @@ class RumbleTests(unittest.IsolatedAsyncioTestCase):
             controller.joycon._joycon_device = device
             with (
                 self.subTest(event=event),
-                patch('joydance.controllers.joycon.joycon_wrapper.asyncio.get_running_loop',
-                      return_value=SimpleNamespace(time=lambda: now)),
-                patch('joydance.controllers.joycon.joycon_wrapper.asyncio.sleep', side_effect=sleep),
+                patch(
+                    "joydance.controllers.joycon.joycon_wrapper.asyncio.get_running_loop",
+                    return_value=SimpleNamespace(time=lambda: now),
+                ),
+                patch("joydance.controllers.joycon.joycon_wrapper.asyncio.sleep", side_effect=sleep),
             ):
                 await controller.handle_rumble_on_sound_index(event)
             steps = RUMBLE_PATTERNS[canonical]
@@ -64,10 +66,10 @@ class RumbleTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(writes[-1][1][2:], controller.joycon._RUMBLE_DATA)
 
     async def test_unknown_events_and_disabled_rumble_do_not_write(self):
-        controller = JoyConWrapper(JOYCON_VENDOR_ID, JOYCON_R_PRODUCT_ID, 'test')
+        controller = JoyConWrapper(JOYCON_VENDOR_ID, JOYCON_R_PRODUCT_ID, "test")
         self.addCleanup(controller.close)
         controller.joycon._joycon_device = device = Mock(write=Mock(side_effect=len))
-        for event in (6, 9, 25, 41, 57, 67, -1, None, '1', [], {}):
+        for event in (6, 9, 25, 41, 57, 67, -1, None, "1", [], {}):
             await controller.handle_rumble_on_sound_index(event)
         device.write.assert_not_called()
         controller.set_rumble(False)
@@ -76,14 +78,14 @@ class RumbleTests(unittest.IsolatedAsyncioTestCase):
         device.write.assert_not_called()
 
     async def test_disabling_rumble_during_effect_prevents_further_active_reports(self):
-        controller = JoyConWrapper(JOYCON_VENDOR_ID, JOYCON_R_PRODUCT_ID, 'test')
+        controller = JoyConWrapper(JOYCON_VENDOR_ID, JOYCON_R_PRODUCT_ID, "test")
         self.addCleanup(controller.close)
         controller.joycon._joycon_device = device = Mock(write=Mock(side_effect=len))
 
         async def disable(_):
             controller.set_rumble(False)
 
-        with patch('joydance.controllers.joycon.joycon_wrapper.asyncio.sleep', side_effect=disable):
+        with patch("joydance.controllers.joycon.joycon_wrapper.asyncio.sleep", side_effect=disable):
             await controller.handle_rumble_on_sound_index(40)
         reports = [call.args[0][2:] for call in device.write.call_args_list]
         self.assertNotEqual(reports[0], controller.joycon._RUMBLE_DATA)

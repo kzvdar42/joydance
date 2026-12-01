@@ -15,8 +15,15 @@ jdnow-sign-in = ["pywebview==6.2.1; sys_platform == 'win32'"]
 build = ["pyinstaller==6.22.3"]
 hidapi = ["hidapi==0.15.0"]
 linux-hid = ["hid==1.0.9; sys_platform == 'linux'"]
+style = ["ruff==0.17.6"]
 
 [tool.uv]
 default-groups = ["hidapi"]
 # Both backends provide the same `hid` module.
 conflicts = [[{ group = "hidapi" }, { group = "linux-hid" }]]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]

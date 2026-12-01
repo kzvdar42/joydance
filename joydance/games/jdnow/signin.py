@@ -1,4 +1,5 @@
 """Ubisoft-hosted sign-in for a Just Dance Now profile."""
+
 import asyncio
 import sys
 from threading import Event
@@ -12,11 +13,13 @@ from joydance.utils import GameConnectionError
 from .api import JDNowAPI
 
 
-UBISOFT_SIGN_IN_URL = "https://connect.ubisoft.com/connect-mobile/landing-page?" + urlencode({
-    "appId": "cef33ce6-9b88-49a0-ac1d-f2d7cfe2d4b2",
-    "genomeId": "5c494592-a14b-4b54-9197-24278c91ff55",
-    "lang": "en-US",
-})
+UBISOFT_SIGN_IN_URL = "https://connect.ubisoft.com/connect-mobile/landing-page?" + urlencode(
+    {
+        "appId": "cef33ce6-9b88-49a0-ac1d-f2d7cfe2d4b2",
+        "genomeId": "5c494592-a14b-4b54-9197-24278c91ff55",
+        "lang": "en-US",
+    }
+)
 
 # The hosted mobile flow exposes its result in the window instead of redirecting to a desktop callback.
 READ_USER_ID = """
@@ -45,7 +48,7 @@ def sign_in():
                         user_id = str(UUID(value))
                         window.destroy()
                         return
-                except (JavascriptException, WebViewException, ValueError):
+                except JavascriptException, WebViewException, ValueError:
                     pass
             closed.wait(0.25)
         if not closed.is_set():
@@ -55,7 +58,9 @@ def sign_in():
     try:
         webview.start(read_result, gui="edgechromium", private_mode=True)
     except WebViewException as error:
-        raise RuntimeError("Could not open the Ubisoft sign-in window. Check that Microsoft Edge WebView2 is installed.") from error
+        raise RuntimeError(
+            "Could not open the Ubisoft sign-in window. Check that Microsoft Edge WebView2 is installed."
+        ) from error
     return user_id
 
 
@@ -68,7 +73,9 @@ async def recover_profile(user_id):
         resumed = JDNowAPI(session, api.player_id)
         await resumed.login()
         if resumed.player_id != api.player_id or resumed.profile["publicID"] != api.profile["publicID"]:
-            raise GameConnectionError("JDNow did not restore the linked profile for desktop play.", should_reconnect=False)
+            raise GameConnectionError(
+                "JDNow did not restore the linked profile for desktop play.", should_reconnect=False
+            )
         return resumed.player_id, resumed.profile.get("pName")
 
 
@@ -92,7 +99,10 @@ async def open_sign_in_window(app_path):
         command.append(app_path)
     try:
         process = await asyncio.create_subprocess_exec(
-            *command, "--jdnow-sign-in-window", stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+            *command,
+            "--jdnow-sign-in-window",
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.DEVNULL,
         )
         try:
             async with asyncio.timeout(620):

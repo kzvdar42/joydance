@@ -12,7 +12,8 @@ from joydance.utils import GameConnectionError
 class HolePunchingTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         controller = SimpleNamespace(
-            serial="hole-punch-test", is_connected=Mock(return_value=True),
+            serial="hole-punch-test",
+            is_connected=Mock(return_value=True),
             set_accel_collection=Mock(),
             set_player_led=AsyncMock(),
             animate_connecting_led=AsyncMock(),
@@ -23,7 +24,9 @@ class HolePunchingTests(unittest.IsolatedAsyncioTestCase):
         self.listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self.addCleanup(self.listener.close)
         socket_module = SimpleNamespace(
-            socket=lambda *args: self.listener, AF_INET=socket.AF_INET, SOCK_STREAM=socket.SOCK_STREAM,
+            socket=lambda *args: self.listener,
+            AF_INET=socket.AF_INET,
+            SOCK_STREAM=socket.SOCK_STREAM,
         )
         factory = patch("joydance.games.abstract_game_wrapper.socket", socket_module)
         factory.start()
@@ -51,14 +54,17 @@ class HolePunchingTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_timeout_reports_controller_error_and_closes_listener(self):
         timeout = asyncio.timeout
-        with patch("joydance.games.abstract_game_wrapper.asyncio.timeout", side_effect=lambda seconds: timeout(0.02)) as deadline:
+        with patch(
+            "joydance.games.abstract_game_wrapper.asyncio.timeout", side_effect=lambda seconds: timeout(0.02)
+        ) as deadline:
             with self.assertRaises(TimeoutError):
                 await self.game.hole_punching()
         deadline.assert_called_once_with(10)
         self.assertEqual(self.listener.fileno(), -1)
         self.assertIsNone(self.game.console_conn)
         self.state_changed.assert_awaited_once_with(
-            self.game.controller.serial, {"state": PairingState.ERROR_HOLE_PUNCHING.value},
+            self.game.controller.serial,
+            {"state": PairingState.ERROR_HOLE_PUNCHING.value},
         )
 
     async def test_listener_is_ready_before_notifying_the_pairing_service(self):
@@ -134,7 +140,8 @@ class HolePunchingTests(unittest.IsolatedAsyncioTestCase):
             await self.game.hole_punching()
         self.assertEqual(self.listener.fileno(), -1)
         self.state_changed.assert_awaited_once_with(
-            self.game.controller.serial, {"state": PairingState.ERROR_HOLE_PUNCHING.value},
+            self.game.controller.serial,
+            {"state": PairingState.ERROR_HOLE_PUNCHING.value},
         )
 
     @staticmethod

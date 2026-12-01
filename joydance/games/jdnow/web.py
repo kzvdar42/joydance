@@ -15,8 +15,11 @@ logger = logging.getLogger(__name__)
 
 
 def _guests_in_use(app: web.Application, excluding=None):
-    return {game.reserved_guest_id for serial, game in app[app_keys.GAME_CONNECTIONS].items()
-            if serial != excluding and isinstance(game, JustDanceGameNow)} - {None}
+    return {
+        game.reserved_guest_id
+        for serial, game in app[app_keys.GAME_CONNECTIONS].items()
+        if serial != excluding and isinstance(game, JustDanceGameNow)
+    } - {None}
 
 
 def require_available_guest(app: web.Application, serial, player_id):
@@ -46,8 +49,11 @@ async def broadcast_guest_changes(app: web.Application, broadcast, *, excluding=
 
 async def sign_in_handler(request: web.Request, *, port, app_path, broadcast):
     host = request.host
-    if (request.remote != "127.0.0.1" or host not in {f"localhost:{port}", f"127.0.0.1:{port}"}
-            or request.headers.get("Origin") != f"http://{host}"):
+    if (
+        request.remote != "127.0.0.1"
+        or host not in {f"localhost:{port}", f"127.0.0.1:{port}"}
+        or request.headers.get("Origin") != f"http://{host}"
+    ):
         return web.json_response({"error": "Open JoyDance on this computer to sign in."}, status=403)
 
     app = request.app
@@ -76,9 +82,10 @@ async def sign_in_handler(request: web.Request, *, port, app_path, broadcast):
                 return web.json_response({"error": "Could not read the linked dancer profile from JDNow."}, status=502)
             try:
                 app[app_keys.CONFIG_HANDLER].save_jdnow_linked_profile(player_id, name)
-            except (OSError, ValueError):
-                return web.json_response({"error": "JDNow profile recovered, but JoyDance could not save it to config.cfg."},
-                                         status=503)
+            except OSError, ValueError:
+                return web.json_response(
+                    {"error": "JDNow profile recovered, but JoyDance could not save it to config.cfg."}, status=503
+                )
         await broadcast_guest_changes(app, broadcast)
         return web.json_response({})
 

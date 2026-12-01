@@ -136,14 +136,17 @@ class JustDanceGameAbstract(AbstractGameWrapper, ABC):
         if cmd == Command.ACCEPT and self.is_in_lobby:
             return self._has_lobby_start_button and self.is_lobby_start_allowed
         if cmd in {
-            Command.UP, Command.RIGHT, Command.DOWN, Command.LEFT,
-            Command.ACCEPT, Command.V1_KEYBOARD_ERROR_OK, Command.NEXT_ACTION,
+            Command.UP,
+            Command.RIGHT,
+            Command.DOWN,
+            Command.LEFT,
+            Command.ACCEPT,
+            Command.V1_KEYBOARD_ERROR_OK,
+            Command.NEXT_ACTION,
         }:
             return self.is_input_allowed
         if cmd == Command.PAUSE:
-            return Command.PAUSE in self.available_shortcuts or (
-                self.is_input_allowed and self.is_shortcuts_allowed
-            )
+            return Command.PAUSE in self.available_shortcuts or (self.is_input_allowed and self.is_shortcuts_allowed)
         return self.is_shortcuts_allowed and (
             cmd in self.available_shortcuts or (cmd == Command.BACK and self.is_input_allowed)
         )
@@ -160,7 +163,11 @@ class JustDanceGameAbstract(AbstractGameWrapper, ABC):
             elif current_state is not None and current_state >= PairingState.ERROR_CONTROLLER.value:
                 state = PairingState(current_state)
             should_reconnect = self.should_reconnect
-        details = str(error) or ("Pairing service request timed out." if state is PairingState.ERROR_CONNECTION else "Game connection timed out.")
+        details = str(error) or (
+            "Pairing service request timed out."
+            if state is PairingState.ERROR_CONNECTION
+            else "Game connection timed out."
+        )
         safe_details = f"{type(error).__name__} ({state.name})"
         if isinstance(error, InvalidStatus):
             status = error.response.status_code
@@ -180,12 +187,16 @@ class JustDanceGameAbstract(AbstractGameWrapper, ABC):
                 details = "Game connection lost: no response to keepalive checks."
                 safe_details += f". {details}"
         logger.warning("%s: %s", self.controller.serial, private_log_value(details, safe_details))
-        await self.disconnect(should_reconnect=should_reconnect, error_state={"state": state.value, "error_details": details})
+        await self.disconnect(
+            should_reconnect=should_reconnect, error_state={"state": state.value, "error_details": details}
+        )
 
     async def send_message(self, __class, data={}):
         if __class != "JD_PhoneScoringData":
             logger.debug(
-                "%s: >>> %s %s", self.controller.serial, __class,
+                "%s: >>> %s %s",
+                self.controller.serial,
+                __class,
                 "[redacted]" if __class == "JD_SubmitKeyboard_PhoneCommandData" else data,
             )
         msg = {"root": {"__class": __class}}
@@ -226,7 +237,7 @@ class JustDanceGameAbstract(AbstractGameWrapper, ABC):
         tmp_accel_data, self.accel_data = self.accel_data, []
         scoring_session_id = self._scoring_session_id
         for start in range(0, len(tmp_accel_data), 10):
-            batch = tmp_accel_data[start:start + 10]
+            batch = tmp_accel_data[start : start + 10]
             await self.send_message(
                 "JD_PhoneScoringData",
                 {
@@ -265,7 +276,8 @@ class JustDanceGameAbstract(AbstractGameWrapper, ABC):
             if tick_state != previous_tick_state:
                 logger.debug(
                     "%s: Tick state controller_connected=%s game_connected=%s scoring=%s",
-                    self.controller.serial, *tick_state,
+                    self.controller.serial,
+                    *tick_state,
                 )
                 previous_tick_state = tick_state
             # Disconnect if controller is not connected
@@ -274,8 +286,13 @@ class JustDanceGameAbstract(AbstractGameWrapper, ABC):
                 return
             # Break if game is not connected
             if not self.is_connected:
-                if self._handshake_deadline is not None and asyncio.get_running_loop().time() >= self._handshake_deadline:
-                    raise GameConnectionError(f"The game did not finish the handshake within {JD_HANDSHAKE_TIMEOUT} seconds.")
+                if (
+                    self._handshake_deadline is not None
+                    and asyncio.get_running_loop().time() >= self._handshake_deadline
+                ):
+                    raise GameConnectionError(
+                        f"The game did not finish the handshake within {JD_HANDSHAKE_TIMEOUT} seconds."
+                    )
                 await asyncio.sleep(sleep_duration)
                 continue
             if not self.should_start_accelerometer:
@@ -351,7 +368,9 @@ class JustDanceGameAbstract(AbstractGameWrapper, ABC):
                 async with asyncio.timeout_at(self._handshake_deadline):
                     await self.send_hello()
             except TimeoutError as error:
-                raise GameConnectionError(f"The game did not finish the handshake within {JD_HANDSHAKE_TIMEOUT} seconds.") from error
+                raise GameConnectionError(
+                    f"The game did not finish the handshake within {JD_HANDSHAKE_TIMEOUT} seconds."
+                ) from error
             if not self._websocket_is_open(self.ws):
                 return
             tasks = {
@@ -424,7 +443,9 @@ class JustDanceGameAbstract(AbstractGameWrapper, ABC):
             and not self.reconnection_task
             and (was_connected or had_ws or error_state is not None or not self.controller.is_connected())
         )
-        self._state["game_reconnecting"] = should_reconnect and (start_reconnecting or self.reconnection_task is not None)
+        self._state["game_reconnecting"] = should_reconnect and (
+            start_reconnecting or self.reconnection_task is not None
+        )
 
         # Finish closing and notifying even if the owning connection loop is cancelled.
         cleanup = asyncio.create_task(
@@ -468,8 +489,10 @@ class JustDanceGameAbstract(AbstractGameWrapper, ABC):
                 if not self.controller.is_connected():
                     is_controller_reconnected = await self.controller.reconnect()
                 # Pair with the game
-                if is_controller_reconnected and not self.is_connected and (
-                    not self.pair_task or self.pair_task.done()
+                if (
+                    is_controller_reconnected
+                    and not self.is_connected
+                    and (not self.pair_task or self.pair_task.done())
                 ):
                     await self.start_pair()
             except Exception:
@@ -524,7 +547,7 @@ class JustDanceGameAbstract(AbstractGameWrapper, ABC):
             if not isinstance(command, dict) or not isinstance(command.get("__class"), str) or not command["__class"]:
                 raise ValueError("Expected a command object with a class name")
             return command
-        except (KeyError, TypeError, ValueError):
+        except KeyError, TypeError, ValueError:
             logger.warning("Invalid command payload")
             return None
 
@@ -534,7 +557,7 @@ class JustDanceGameAbstract(AbstractGameWrapper, ABC):
             if item["__class"] == "JD_PhoneAction_Shortcut":
                 try:
                     shortcuts.add(Command(item["shortcutType"]))
-                except (KeyError, ValueError):
+                except KeyError, ValueError:
                     logger.warning(
                         "Unknown or invalid ShortcutType: %s in %s",
                         item.get("shortcutType"),
@@ -571,9 +594,7 @@ class JustDanceGameAbstract(AbstractGameWrapper, ABC):
             self._lobby_open = bool(setup_data.get("lobbySetup"))
             start_button = setup_data.get("lobbySetup", {}).get("startButton")
             self._has_lobby_start_button = start_button is not None
-            self.is_lobby_start_allowed = (
-                self._has_lobby_start_button and bool(start_button.get("isEnabled", True))
-            )
+            self.is_lobby_start_allowed = self._has_lobby_start_button and bool(start_button.get("isEnabled", True))
         self._sync_controller_shortcuts()
 
     async def on_message(self, message_str):
@@ -611,9 +632,7 @@ class JustDanceGameAbstract(AbstractGameWrapper, ABC):
             previous_player_id = self.profile_data.get("player_id")
             await self.parse_profile_data(message)
             player_id = self.profile_data.get("player_id")
-            if player_id is not None and (
-                player_id != previous_player_id or self._connecting_led_task is not None
-            ):
+            if player_id is not None and (player_id != previous_player_id or self._connecting_led_task is not None):
                 was_connecting = await self._stop_connecting_led()
                 await self.controller.set_player_led(player_id, flash=was_connecting)
         elif __class == "JD_PlaySound_ConsoleCommandData":
@@ -712,10 +731,7 @@ class JustDanceGameAbstract(AbstractGameWrapper, ABC):
 
                 # Button presses are discrete events; only a held stick needs a repeat delay.
                 cmd = button_command
-                if (
-                    not cmd and joystick_command in commands
-                    and time.monotonic() >= next_joystick_repeat_time
-                ):
+                if not cmd and joystick_command in commands and time.monotonic() >= next_joystick_repeat_time:
                     cmd = joystick_command
 
                 if cmd and cmd in commands:

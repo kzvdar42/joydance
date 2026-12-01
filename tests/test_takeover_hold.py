@@ -19,7 +19,9 @@ class TakeoverHoldTests(unittest.IsolatedAsyncioTestCase):
         self.controller.is_connected = Mock(return_value=True)
         self.controller.get_joystick_command = Mock(return_value=None)
         self.game = JustDanceGameV2(
-            self.controller, on_state_changed=AsyncMock(), on_game_message=AsyncMock(),
+            self.controller,
+            on_state_changed=AsyncMock(),
+            on_game_message=AsyncMock(),
         )
         self.command = {"__class": "JD_Input_PhoneCommandData", "input": 185785632}
         await self.game.on_message(json.dumps(menu_setup()))
@@ -77,7 +79,8 @@ class TakeoverHoldTests(unittest.IsolatedAsyncioTestCase):
         for message in (
             {"__class": "InputSetup_ConsoleCommandData", "isEnabled": True},
             {"__class": "EnableCarousel_ConsoleCommandData", "isEnabled": True},
-            menu_setup(), input_collection({"VALID": self.command}),
+            menu_setup(),
+            input_collection({"VALID": self.command}),
         ):
             with self.subTest(message=message["__class"]):
                 self.set_button(False)
@@ -145,9 +148,16 @@ class TakeoverHoldTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_hold_does_not_block_other_buttons(self):
         self.controller.product_id = JOYCON_PRO_PRODUCT_ID
-        await self.game.on_message(json.dumps(input_collection({
-            "VALID": self.command, "RIGHT": {"__class": "JD_Input_PhoneCommandData", "input": 7},
-        })))
+        await self.game.on_message(
+            json.dumps(
+                input_collection(
+                    {
+                        "VALID": self.command,
+                        "RIGHT": {"__class": "JD_Input_PhoneCommandData", "input": 7},
+                    }
+                )
+            )
+        )
         self.set_button(True)
         self.assertIsNone(self.poll(0))
         self.set_button(True, "right")
@@ -163,7 +173,9 @@ class TakeoverHoldTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_hold_uses_current_button_state_for_each_controller_type(self):
         for product, button in (
-            (JOYCON_L_PRODUCT_ID, "right"), (JOYCON_R_PRODUCT_ID, "a"), (JOYCON_PRO_PRODUCT_ID, "a"),
+            (JOYCON_L_PRODUCT_ID, "right"),
+            (JOYCON_R_PRODUCT_ID, "a"),
+            (JOYCON_PRO_PRODUCT_ID, "a"),
         ):
             with self.subTest(product=product):
                 self.controller.product_id = product
@@ -194,7 +206,8 @@ class TakeoverHoldTests(unittest.IsolatedAsyncioTestCase):
         self.controller.get_latest_command = Mock(side_effect=read_frame)
         sent_times = []
         self.game.ws = SimpleNamespace(
-            state=State.OPEN, send=AsyncMock(side_effect=lambda *args: sent_times.append(now)),
+            state=State.OPEN,
+            send=AsyncMock(side_effect=lambda *args: sent_times.append(now)),
         )
         self.game.is_connected = True
         with patch("joydance.games.v2.game.time", SimpleNamespace(monotonic=lambda: now)):

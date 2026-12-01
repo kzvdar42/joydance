@@ -34,13 +34,13 @@ class ConnectionLifecycleTests(unittest.IsolatedAsyncioTestCase):
                         await asyncio.Event().wait()
 
                     controller = SimpleNamespace(
-                        serial="led-test", is_connected=Mock(return_value=True),
-                        set_accel_collection=Mock(), set_player_led=AsyncMock(),
+                        serial="led-test",
+                        is_connected=Mock(return_value=True),
+                        set_accel_collection=Mock(),
+                        set_player_led=AsyncMock(),
                         animate_connecting_led=AsyncMock(side_effect=animate),
                     )
-                    game = game_class(
-                        controller, on_state_changed=AsyncMock(), on_game_message=AsyncMock()
-                    )
+                    game = game_class(controller, on_state_changed=AsyncMock(), on_game_message=AsyncMock())
                     with patch.object(game, "pair", new=pair_finished.wait):
                         task = await game.start_pair()
                         try:
@@ -49,19 +49,34 @@ class ConnectionLifecycleTests(unittest.IsolatedAsyncioTestCase):
                             if outcome in ("profile", "sync"):
                                 if outcome == "sync":
                                     game.send_message = AsyncMock()
-                                    await game.on_message(json.dumps({
-                                        "__class": "JD_PhoneDataCmdSyncEnd", "phoneID": 1,
-                                    }))
+                                    await game.on_message(
+                                        json.dumps(
+                                            {
+                                                "__class": "JD_PhoneDataCmdSyncEnd",
+                                                "phoneID": 1,
+                                            }
+                                        )
+                                    )
                                     self.assertFalse(animation.done())
                                     controller.set_player_led.assert_not_awaited()
-                                    await game.on_message(json.dumps({
-                                        "__class": "JD_ProfilePhoneUiData", "name": "Pending",
-                                    }))
+                                    await game.on_message(
+                                        json.dumps(
+                                            {
+                                                "__class": "JD_ProfilePhoneUiData",
+                                                "name": "Pending",
+                                            }
+                                        )
+                                    )
                                     self.assertFalse(animation.done())
                                     controller.set_player_led.assert_not_awaited()
-                                await game.on_message(json.dumps({
-                                    "__class": "JD_ProfilePhoneUiData", "playerId": 1,
-                                }))
+                                await game.on_message(
+                                    json.dumps(
+                                        {
+                                            "__class": "JD_ProfilePhoneUiData",
+                                            "playerId": 1,
+                                        }
+                                    )
+                                )
                             elif outcome == "failure":
                                 pair_finished.set()
                                 await asyncio.wait_for(asyncio.shield(task), 1)
@@ -75,13 +90,23 @@ class ConnectionLifecycleTests(unittest.IsolatedAsyncioTestCase):
                             self.assertIsNone(game._connecting_led_task)
                             if outcome in ("profile", "sync"):
                                 controller.set_player_led.assert_awaited_once_with(2, flash=True)
-                                await game.on_message(json.dumps({
-                                    "__class": "JD_ProfilePhoneUiData", "playerId": 1,
-                                }))
+                                await game.on_message(
+                                    json.dumps(
+                                        {
+                                            "__class": "JD_ProfilePhoneUiData",
+                                            "playerId": 1,
+                                        }
+                                    )
+                                )
                                 controller.set_player_led.assert_awaited_once_with(2, flash=True)
-                                await game.on_message(json.dumps({
-                                    "__class": "JD_ProfilePhoneUiData", "playerId": 2,
-                                }))
+                                await game.on_message(
+                                    json.dumps(
+                                        {
+                                            "__class": "JD_ProfilePhoneUiData",
+                                            "playerId": 2,
+                                        }
+                                    )
+                                )
                                 controller.set_player_led.assert_awaited_with(3, flash=False)
                             else:
                                 controller.set_player_led.assert_awaited_once_with(0, flash=True)
@@ -92,9 +117,7 @@ class ConnectionLifecycleTests(unittest.IsolatedAsyncioTestCase):
         for game_class in (JustDanceGameV1, JustDanceGameV2):
             for offline in (False, True):
                 with self.subTest(protocol=game_class.__name__, offline=offline):
-                    controller = JoyConWrapper(
-                        JOYCON_VENDOR_ID, JOYCON_L_PRODUCT_ID, "test-controller"
-                    )
+                    controller = JoyConWrapper(JOYCON_VENDOR_ID, JOYCON_L_PRODUCT_ID, "test-controller")
                     self.addCleanup(controller.close)
                     controller._is_battery_level_initialized = True
                     device = Mock()
@@ -131,10 +154,13 @@ class ConnectionLifecycleTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(game.send_message.await_count, 3)
         for sent, start in zip(game.send_message.await_args_list, (0, 10, 20)):
-            self.assertEqual(sent.args, (
-                "JD_PhoneScoringData",
-                {"accelData": samples[start:start + 10], "timeStamp": 7 + start},
-            ))
+            self.assertEqual(
+                sent.args,
+                (
+                    "JD_PhoneScoringData",
+                    {"accelData": samples[start : start + 10], "timeStamp": 7 + start},
+                ),
+            )
         self.assertEqual(game.number_of_accels_sent, 28)
         self.assertEqual(game.accel_data, [])
 
@@ -155,9 +181,7 @@ class ConnectionLifecycleTests(unittest.IsolatedAsyncioTestCase):
             return None
 
         controller.get_latest_command = Mock(side_effect=button)
-        game = JustDanceGameV1(
-            controller, on_state_changed=AsyncMock(), on_game_message=AsyncMock()
-        )
+        game = JustDanceGameV1(controller, on_state_changed=AsyncMock(), on_game_message=AsyncMock())
         game.ws = SimpleNamespace(state=State.OPEN, close=AsyncMock())
         game.is_connected = True
         game.should_start_accelerometer = True
@@ -166,9 +190,7 @@ class ConnectionLifecycleTests(unittest.IsolatedAsyncioTestCase):
         await game.disconnect(should_reconnect=False)
 
         game.ws = SimpleNamespace(state=State.OPEN, send=AsyncMock(), close=AsyncMock())
-        await game.on_message(
-            json.dumps({"__class": "JD_PhoneDataCmdSyncEnd", "phoneID": 1})
-        )
+        await game.on_message(json.dumps({"__class": "JD_PhoneDataCmdSyncEnd", "phoneID": 1}))
         await game.on_message(
             json.dumps(
                 {
@@ -176,18 +198,14 @@ class ConnectionLifecycleTests(unittest.IsolatedAsyncioTestCase):
                     "isPopup": 1,
                     "inputSetup": {"isEnabled": 1},
                     "setupData": {
-                        "mainCarousel": {
-                            "rows": [{"items": [{"isEnabled": True, "actions": [{"command": ""}]}]}]
-                        }
+                        "mainCarousel": {"rows": [{"items": [{"isEnabled": True, "actions": [{"command": ""}]}]}]}
                     },
                 }
             )
         )
 
         sent = asyncio.Event()
-        with patch.object(
-            game, "send_message", new=AsyncMock(side_effect=lambda *args: sent.set())
-        ) as send:
+        with patch.object(game, "send_message", new=AsyncMock(side_effect=lambda *args: sent.set())) as send:
             task = asyncio.create_task(game.send_command())
             try:
                 await asyncio.wait_for(sent.wait(), 1)
@@ -195,10 +213,12 @@ class ConnectionLifecycleTests(unittest.IsolatedAsyncioTestCase):
                     "ValidateAction_PhoneCommandData",
                     {"rowIndex": 0, "itemIndex": 0, "actionIndex": 0},
                 )
-                self.assertTrue(any(
-                    Command.ACCEPT in call.kwargs["commands_to_check"]
-                    for call in controller.get_latest_command.call_args_list
-                ))
+                self.assertTrue(
+                    any(
+                        Command.ACCEPT in call.kwargs["commands_to_check"]
+                        for call in controller.get_latest_command.call_args_list
+                    )
+                )
                 self.assertEqual(game.accel_data, [])
             finally:
                 task.cancel()
@@ -220,8 +240,9 @@ class ConnectionLifecycleTests(unittest.IsolatedAsyncioTestCase):
                         get_state=AsyncMock(return_value={"serial": "test-controller"}),
                     )
                     on_state_changed = AsyncMock()
-                    game = game_class(controller, on_state_changed=on_state_changed,
-                                      console_ip_addr=address, pairing_method=method)
+                    game = game_class(
+                        controller, on_state_changed=on_state_changed, console_ip_addr=address, pairing_method=method
+                    )
                     game.reconnection_start_retry_delay = 30
                     pairing_started = asyncio.Event()
                     pairing_release = asyncio.Event()
@@ -244,21 +265,15 @@ class ConnectionLifecycleTests(unittest.IsolatedAsyncioTestCase):
                                 pairing_release.set()
                                 await asyncio.wait_for(asyncio.shield(pair), 1)
                             self.assertTrue((await game.get_state())["connection_requested"])
-                            await asyncio.wait_for(
-                                game.disconnect(should_reconnect=False), 1
-                            )
+                            await asyncio.wait_for(game.disconnect(should_reconnect=False), 1)
                             self.assertTrue(retry.cancelled())
                             self.assertTrue(pair.done())
                             self.assertIsNone(game.reconnection_task)
                             self.assertIsNone(game.pair_task)
                             state = await game.get_state()
                             self.assertFalse(state["connection_requested"])
-                            self.assertEqual(
-                                state["state"], PairingState.DISCONNECTED.value
-                            )
-                            on_state_changed.assert_awaited_with(
-                                controller.serial, state
-                            )
+                            self.assertEqual(state["state"], PairingState.DISCONNECTED.value)
+                            on_state_changed.assert_awaited_with(controller.serial, state)
                             pairing.assert_awaited_once()
                         finally:
                             pairing_release.set()
@@ -286,9 +301,7 @@ class ConnectionLifecycleTests(unittest.IsolatedAsyncioTestCase):
     async def test_queued_connections_share_success_or_stop_safely(self):
         for action in ("connect", "cancel_queued", "close", "reconnect"):
             with self.subTest(action=action):
-                joycon = JoyCon(
-                    JOYCON_VENDOR_ID, JOYCON_L_PRODUCT_ID, "test-controller"
-                )
+                joycon = JoyCon(JOYCON_VENDOR_ID, JOYCON_L_PRODUCT_ID, "test-controller")
                 setup_started = threading.Event()
                 setup_release = threading.Event()
 
@@ -299,9 +312,7 @@ class ConnectionLifecycleTests(unittest.IsolatedAsyncioTestCase):
                     joycon._ensure_connection_attempt_is_current(generation, cancel)
 
                 with (
-                    patch.object(
-                        joycon, "_connect_hid", side_effect=setup
-                    ) as connect_hid,
+                    patch.object(joycon, "_connect_hid", side_effect=setup) as connect_hid,
                     patch.object(
                         joycon,
                         "_run_input_reader",
@@ -325,9 +336,7 @@ class ConnectionLifecycleTests(unittest.IsolatedAsyncioTestCase):
                             joycon.close()
 
                         setup_release.set()
-                        results = await asyncio.wait_for(
-                            asyncio.gather(first, queued, return_exceptions=True), 1
-                        )
+                        results = await asyncio.wait_for(asyncio.gather(first, queued, return_exceptions=True), 1)
                         if action == "close":
                             for result in results:
                                 self.assertIsInstance(result, ControllerConnectionError)
@@ -339,9 +348,7 @@ class ConnectionLifecycleTests(unittest.IsolatedAsyncioTestCase):
                                 self.assertIs(results[1], True)
                         connect_hid.assert_called_once()
                         if action == "reconnect":
-                            self.assertTrue(
-                                await asyncio.wait_for(joycon.reconnect(), 1)
-                            )
+                            self.assertTrue(await asyncio.wait_for(joycon.reconnect(), 1))
                             self.assertEqual(connect_hid.call_count, 2)
                         self.assertFalse(joycon._connect_lock.locked())
                     finally:
@@ -378,9 +385,7 @@ class ConnectionLifecycleTests(unittest.IsolatedAsyncioTestCase):
                 game.ws = SimpleNamespace(state=State.OPEN, close=close)
                 with (
                     patch.object(game, "send_hello", new=AsyncMock()),
-                    patch.object(
-                        game, "_message_receive_loop", new=asyncio.Event().wait
-                    ),
+                    patch.object(game, "_message_receive_loop", new=asyncio.Event().wait),
                     patch.object(game, "attempt_reconnect", new=AsyncMock()),
                 ):
                     task = asyncio.create_task(game.run_connection_tasks())
@@ -395,8 +400,11 @@ class ConnectionLifecycleTests(unittest.IsolatedAsyncioTestCase):
 
                 controller.set_player_led.assert_awaited_once_with(0, flash=True)
                 self.assertTrue(close_finished.is_set())
-                expected_state = {"state": PairingState.DISCONNECTED.value, "connection_requested": True,
-                                  "game_reconnecting": True}
+                expected_state = {
+                    "state": PairingState.DISCONNECTED.value,
+                    "connection_requested": True,
+                    "game_reconnecting": True,
+                }
                 if game_class is JustDanceGameV1:
                     expected_state["is_main_player"] = False
                 on_state_changed.assert_awaited_once_with(
@@ -548,9 +556,7 @@ class ConnectionLifecycleTests(unittest.IsolatedAsyncioTestCase):
                             [call.args[0][10] for call in failed_device.write.call_args_list],
                             [0x08, 0x03, 0x40, 0x41],
                         )
-                        self.assertEqual(
-                            device.write.call_args_list[3].args[0][10:15], b"\x41\x03\x00\x01\x01"
-                        )
+                        self.assertEqual(device.write.call_args_list[3].args[0][10:15], b"\x41\x03\x00\x01\x01")
                         self.assertTrue(joycon.was_state_initialized)
                     finally:
                         joycon.close()
@@ -600,8 +606,13 @@ class ConnectionLifecycleTests(unittest.IsolatedAsyncioTestCase):
                         await asyncio.gather(connection, return_exceptions=True)
 
     async def test_reconnect_waits_for_reader_and_keeps_setup_replies(self):
-        for pending_report in (b"", b"\x21" + bytes(48), b"\x3f" + bytes(48),
-                               b"\x30" + bytes(48), OSError("old HID read failed")):
+        for pending_report in (
+            b"",
+            b"\x21" + bytes(48),
+            b"\x3f" + bytes(48),
+            b"\x30" + bytes(48),
+            OSError("old HID read failed"),
+        ):
             with self.subTest(pending_report=pending_report):
                 joycon = JoyCon(JOYCON_VENDOR_ID, JOYCON_L_PRODUCT_ID, "test-controller")
                 joycon._first_connection_timeout = 0
@@ -717,12 +728,14 @@ class JoyConReportTests(unittest.TestCase):
                 response = b"\x90\x10" + argument + payload
                 with (
                     patch.object(joycon, "_write_output_report") as write,
-                    patch.object(joycon, "_read_input_report", side_effect=[
-                        b"\x21" + bytes(12) + data
-                        for data in (response[:7], response[:-1], response)
-                    ]),
-                    patch("joydance.controllers.joycon.pycon.joycon.time.monotonic",
-                          side_effect=[0, 0, 0.25, 0.5, 0.51]),
+                    patch.object(
+                        joycon,
+                        "_read_input_report",
+                        side_effect=[b"\x21" + bytes(12) + data for data in (response[:7], response[:-1], response)],
+                    ),
+                    patch(
+                        "joydance.controllers.joycon.pycon.joycon.time.monotonic", side_effect=[0, 0, 0.25, 0.5, 0.51]
+                    ),
                 ):
                     self.assertEqual(joycon._spi_flash_read(address, size), payload)
                 self.assertEqual(write.call_count, 3)
@@ -756,8 +769,7 @@ class JoyConReportTests(unittest.TestCase):
         reconnect.assert_not_called()
 
     def test_stalled_stream_disconnects_and_schedules_reconnect(self):
-        for report in (b"", b"\x21" + bytes(48), b"\x3f" + bytes(48),
-                       b"\x30", b"\x31" + bytes(48)):
+        for report in (b"", b"\x21" + bytes(48), b"\x3f" + bytes(48), b"\x30", b"\x31" + bytes(48)):
             with self.subTest(report=report):
                 joycon = JoyCon(JOYCON_VENDOR_ID, JOYCON_L_PRODUCT_ID, "test-controller")
                 self.addCleanup(joycon.close)
@@ -781,7 +793,9 @@ class JoyConReportTests(unittest.TestCase):
                     patch("joydance.controllers.joycon.pycon.joycon.time.monotonic", side_effect=lambda: clock),
                     patch("joydance.controllers.joycon.pycon.joycon.logger"),
                     patch.object(joycon, "_setup_sensors"),
-                    patch.object(joycon, "_schedule_reconnect_from_reader", side_effect=joycon._should_run.clear) as reconnect,
+                    patch.object(
+                        joycon, "_schedule_reconnect_from_reader", side_effect=joycon._should_run.clear
+                    ) as reconnect,
                 ):
                     joycon._publish_input_report(b"\x30" + bytes(48))
                     joycon._run_input_reader()
@@ -925,7 +939,10 @@ class JoyConReportTests(unittest.TestCase):
         ):
             with self.subTest(product_id=product_id, opt_in=opt_in, chip_id=chip_id):
                 joycon = JoyCon(
-                    JOYCON_VENDOR_ID, product_id, "test-controller", gyro_shutdown=opt_in,
+                    JOYCON_VENDOR_ID,
+                    product_id,
+                    "test-controller",
+                    gyro_shutdown=opt_in,
                 )
                 self.addCleanup(joycon.close)
                 joycon._first_connection_timeout = 0
@@ -980,9 +997,7 @@ class JoyConReportTests(unittest.TestCase):
             b"\x21" + bytes(12) + b"\x80\x10stale",
         ):
             with self.subTest(report=ignored_report):
-                joycon = JoyCon(
-                    JOYCON_VENDOR_ID, JOYCON_L_PRODUCT_ID, "test-controller"
-                )
+                joycon = JoyCon(JOYCON_VENDOR_ID, JOYCON_L_PRODUCT_ID, "test-controller")
                 joycon._subcommand_resend_interval = 0.25
                 with (
                     patch.object(joycon, "_write_output_report") as write,

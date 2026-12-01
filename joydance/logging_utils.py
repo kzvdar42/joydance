@@ -60,8 +60,12 @@ def configure_logging(*, debug, safe_debug, log_path):
         logging.raiseExceptions = False
         for handler in handlers:
             handler.setFormatter(_safe_formatter)
-            handler.addFilter(lambda record: record.name in {"dance", "joydance"} or record.name.startswith("joydance."))
-    logging.basicConfig(handlers=handlers, level=logging.DEBUG if debug or safe_debug else logging.INFO, force=safe_debug)
+            handler.addFilter(
+                lambda record: record.name in {"dance", "joydance"} or record.name.startswith("joydance.")
+            )
+    logging.basicConfig(
+        handlers=handlers, level=logging.DEBUG if debug or safe_debug else logging.INFO, force=safe_debug
+    )
 
 
 class SafeDebugFormatter(logging.Formatter):
@@ -100,7 +104,8 @@ class SafeDebugFormatter(logging.Formatter):
         message = _CREDENTIAL.sub("[credential]", message)
         if self._controller_pattern is not None:
             message = self._controller_pattern.sub(
-                lambda match: self._controllers.get(match[0].casefold(), "[controller]"), message,
+                lambda match: self._controllers.get(match[0].casefold(), "[controller]"),
+                message,
             )
         message = _PRIVATE_FIELD.sub(r"\1[redacted]", message)
         return _ADDRESS.sub("[ip]", _IDENTIFIER.sub("[id]", message))
@@ -126,7 +131,9 @@ class SafeDebugFormatter(logging.Formatter):
     def formatException(self, exc_info):
         exception_type, _, frames = exc_info
         return "\n".join(
-            [f"{PureWindowsPath(frame.filename).name}:{frame.lineno} in {frame.name}"
-             for frame in traceback.extract_tb(frames)]
+            [
+                f"{PureWindowsPath(frame.filename).name}:{frame.lineno} in {frame.name}"
+                for frame in traceback.extract_tb(frames)
+            ]
             + [exception_type.__name__]
         )

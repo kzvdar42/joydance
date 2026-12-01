@@ -176,15 +176,11 @@ class JustDanceGameV1(JustDanceGameAbstract):
         lobby_setup = setup_data.get("lobbySetup", {})
         if lobby_setup:
             self.num_columns_per_row_id = {0: 1}
-            self.item_actions = {
-                0: {0: self.parse_actions(lobby_setup.get("startButton", {}).get("actions", []))}
-            }
+            self.item_actions = {0: {0: self.parse_actions(lobby_setup.get("startButton", {}).get("actions", []))}}
             if not is_popup:
                 coaches = lobby_setup.get("coaches", [])
                 self.num_coaches = len(coaches)
-                self.coach_id = next(
-                    (index for index, coach in enumerate(coaches) if coach.get("selectedOnEnter")), 0
-                )
+                self.coach_id = next((index for index, coach in enumerate(coaches) if coach.get("selectedOnEnter")), 0)
                 self._coach_actions = [self.parse_actions(coach.get("actions", [])) for coach in coaches]
 
         shortcuts_data = setup_data.get("shortcuts") or []
@@ -208,11 +204,7 @@ class JustDanceGameV1(JustDanceGameAbstract):
                 shortcut_commands[command] = command_root
             except Exception:
                 logger.exception("V1: Failed to parse shortcut: %s", shortcut)
-        if any(
-            len(item.get("actions", [])) > 1
-            for row in main_carousel_rows
-            for item in row.get("items", [])
-        ):
+        if any(len(item.get("actions", [])) > 1 for row in main_carousel_rows for item in row.get("items", [])):
             shortcuts.add(Command.NEXT_ACTION)
         self._input_states[self._active_ui_layer].shortcut_commands = shortcut_commands
         self.available_shortcuts = shortcuts
@@ -223,7 +215,9 @@ class JustDanceGameV1(JustDanceGameAbstract):
     async def connect_ws(self):
         if not self.pairing_url.startswith("ws://"):
             logger.warning(
-                "%s: V1 connect_ws expects ws:// pairing_url, got %s", self.controller.serial, self.pairing_url,
+                "%s: V1 connect_ws expects ws:// pairing_url, got %s",
+                self.controller.serial,
+                self.pairing_url,
             )
 
         subprotocol = WS_SUBPROTOCOLS[WsSubprotocolVersion.V1]
@@ -289,7 +283,7 @@ class JustDanceGameV1(JustDanceGameAbstract):
             self.action_id = (self.action_id + 1) % len(actions)
             __class = "ChangeAction_PhoneCommandData"
             data = {"rowIndex": row_idx, "itemIndex": col_idx, "actionIndex": self.action_id}
-        elif type(cmd.value) == str:
+        elif type(cmd.value) is str:
             __class = "JD_Custom_PhoneCommandData"
             data["identifier"] = cmd.value
         elif cmd == Command.V1_FAVORITE:
@@ -305,7 +299,7 @@ class JustDanceGameV1(JustDanceGameAbstract):
                 selected_action = self.item_actions[row_idx][col_idx][action_idx]
                 if not isinstance(selected_action, str):
                     selected_action = selected_action.copy()
-            except:
+            except BaseException:
                 logger.error(
                     "Failed to get selected action %s, %s, %s, %s",
                     row_idx,
