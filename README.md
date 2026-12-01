@@ -141,7 +141,7 @@ It pretends to be the [Just Dance Controller app](https://play.google.com/store/
     - **JDMO 2021**: select **JDMO 2021: Pairing code** under Mods, enter the code shown by the game, and use the IP address of the computer running JoyDance as Host Private IP. JoyDance first looks for a local game with the matching code using UDP ports 6000/7000 and verifies its plaintext V2 WebSocket endpoint on port 8080 before selecting it, so a phone relay is not mistaken for the game. If no matching local game is found within five seconds, it uses JDMO's online pairing service and follows the address returned by it.
 
     - For **Just Dance Now**, enter the **Dance Room** number shown in your browser. Pick a saved guest or **New guest** before connecting.
-      - For Ubisoft sign-in on Windows, install Microsoft Edge WebView2 and start JoyDance with `uv run --locked --extra jdnow-sign-in dance.py`. Disconnect your JDNow controllers, click **Sign in with Ubisoft** in the local JoyDance UI, then choose the imported profile from the guest picker.
+      - Ubisoft sign-in on Windows requires Microsoft Edge WebView2. If you run JoyDance from source, launch it with `uv run --locked --extra jdnow-sign-in dance.py`. Disconnect your JDNow controllers, click **Sign in with Ubisoft** in the local JoyDance UI, then choose the imported profile from the profile picker.
 
 7. Press the "Connect" button next to Joy-Con to start the pairing process.
 
@@ -163,10 +163,10 @@ Safe debug mode masks private details in terminal and file logs and uses labels 
 
 Run the Python tests with `uv run --locked python -m unittest discover -s tests`.
 
-Build the standalone executable in `dist/` with:
+Build the Windows executable in `dist/` with JDNow Ubisoft sign-in support.
 
 ```sh
-uv run --locked --isolated --group build python -m PyInstaller --onefile --add-data "static:static" --icon="assets/favicon.ico" --name JoyDance dance.py
+uv run --locked --isolated --group build --extra jdnow-sign-in pyinstaller JoyDance.spec
 ```
 
 ## Future Work

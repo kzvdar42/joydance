@@ -5,6 +5,7 @@ config.cfg
 build/
 dist/
 *.spec
+!/JoyDance.spec
 *.ipynb
 research/
 just-dance-logs/
