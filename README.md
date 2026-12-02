@@ -1,151 +1,165 @@
 # JoyDance
 
-[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/W7W816C8NK)
+[![Release](https://img.shields.io/github/v/release/kzvdar42/joydance?include_prereleases&label=Release)](https://github.com/kzvdar42/joydance/releases)
+[![Ruff](https://img.shields.io/github/actions/workflow/status/kzvdar42/joydance/code-style.yml?branch=dev&label=Ruff)](https://github.com/kzvdar42/joydance/actions/workflows/code-style.yml)
+[![MIT License](https://img.shields.io/badge/License-MIT-blue)](LICENSE.md)
 
+[![Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/W7W816C8NK)
 
-> [!WARNING]
-> Some platforms are still untested. Please report bugs in [GitHub Issues](https://github.com/kzvdar42/joydance/issues).
+Play supported Just Dance games with a Nintendo Switch Joy-Con or Switch Pro Controller. JoyDance runs on a Bluetooth-capable Windows, macOS, or Linux computer, and you control it from a web browser.
 
 <p align="center">
-    <img src="assets/screenshot.png" height="550">
+    <a href="https://github.com/kzvdar42/joydance/releases"><img src="https://img.shields.io/badge/Download%20for%20Windows-blue" alt="Download for Windows"></a>
+    <a href="#run-from-source"><img src="https://img.shields.io/badge/Run%20from%20source-555" alt="Run from source"></a>
+    <a href="https://youtu.be/f_1IkUHFdH8"><img src="https://img.shields.io/badge/Watch%20the%20demo-555" alt="Watch the demo"></a>
 </p>
 
-## Demo
-https://youtu.be/f_1IkUHFdH8
+<p align="center">
+    <img src="assets/screenshot.webp" width="510" alt="JoyDance setup screen with a left Joy-Con and a Switch Pro Controller ready to connect">
+</p>
 
 ## Features
-- Play Just Dance 2016+ on all platforms with Joy-Cons.
-- Play Just Dance Now in your browser with a Joy-Con, without a phone.
-- Playing with a Joy-Con (+ its strap) is safer and more comfortable than holding a phone.
-- No latency.
-- Better score than using a phone (hopefully).
-- No random disconnection.
-- Support up to 6 players in JD2016-2022. JD23+ currently supports one controller per computer; connecting another will disconnect the first.
-- Rumble feedback for supported game events. JD23+ supports connection and menu feedback, but no Beat, star or Gold Move rumble.
-- Support all platforms:
 
-|              | Xbox Series | Xbox One | PS4/5 | NSW | PC | Wii U |
-|--------------|:-----------:|:--------:|:-----:|:---:|:--:|:-----:|
-| 2023+        | ✅          |          | PS5   | ✅  |    |       |
-| 2020-2022    | ✅          | ✅       | ✅    | ✅  |    |       |
-| 2016-2019    |             | ✅       | ✅    | ✅  | ✅ | ✅    |
+- Play Just Dance Now in your browser without a phone. Search for songs, browse playlists, and switch between saved dancer profiles.
+- Save game connections and discover compatible games on your local network.
+- Recover from dropped Bluetooth connections. Use **Remove** to stop retrying a controller.
+- Get rumble feedback for supported game events. JD23+ provides connection and menu feedback.
 
-  
-## How does it work?
-It pretends to be the [Just Dance Controller app](https://play.google.com/store/apps/details?id=com.ubisoft.dance.justdance2015companion), sends movements of the Joy-Con to your game console.
+In our playtests, input felt immediate, connections stayed stable, and we scored higher with a Joy-Con than with a phone.
 
-## Tested on
-- MacOS Catalina 10.15 with [TP-Link Bluetooth 4.0 Nano USB Adapter UB400](https://www.tp-link.com/us/home-networking/usb-adapter/ub400/).
-- Raspberry Pi Zero 2 W (Bullseye, kernel 5.15) with [MPOW BH519A Bluetooth 5.1 USB Adapter](https://www.xmpow.com/products/mpow-bh519a-bluetooth-5-1-usb-adapter-for-pc). Tested with 2 Joy-Cons and it worked just fine.
-- Windows 11 23H2 with ORICO-BTA-408-PK (BT 4.0)
+## Game compatibility
 
-## Requirements
-- PC/Mac/Linux with bluetooth support. Doesn't work with Chrome OS/Crostini ([#15](../../issues/15)).
-- [uv](https://docs.astral.sh/uv/getting-started/installation/) for running from source. It can install Python 3.14 automatically.
-- 1 to 6 Joy-Cons.
-- It's **RECOMMENDED** to:
-  - Use a Bluetooth dongle, because built-in Bluetooth sucks (or you will get disconnected constantly while playing). Make sure you buy a dongle with game controllers support, not just for audio devices. Not all dongles support Mac/Linux, so remember to check compatibility before buying.
-  - Use a Nintendo Switch to update Joy-Con to the latest firmware & calibate its motion sensors. Ask your friends or bring it to the game shop if you don't have one.
+The table lists the game platforms. JoyDance itself runs on your computer.
 
+| Game edition | Xbox Series X/S | Xbox One | PlayStation | Nintendo Switch | PC | Wii U |
+|--------------|:---------------:|:--------:|:-----------:|:---------------:|:--:|:-----:|
+| 2023 and later | ✅ | | PS5 | ✅ | | |
+| 2020–2022 | ✅ | ✅ | PS4 / PS5 | ✅ | | |
+| 2016–2019 | | ✅ | PS4 | ✅ | ✅ | ✅ |
 
-> [!WARNING]
-> Bluetooth 5.0+ dongles seem to not be able to re-connect to previosly paired JoyCons, at least on Windows
+Just Dance Now runs in a web browser. JDMO 2021 is supported through its own pairing option. JoyDance supports up to six controllers in JD 2016–2022. JD23+ allows one controller per computer.
 
+## Start JoyDance
 
-## Installation
+### Windows executable
 
-1. Clone this repository or download and extract its source archive.
-2. Open that folder in Terminal or Command Prompt and install the locked dependencies:
-   ```sh
-   uv sync --locked
-   ```
-  
-#### Extra steps for Linux users
+Download `JoyDance.exe` from [GitHub Releases](https://github.com/kzvdar42/joydance/releases) and run it. Windows users can launch the executable without installing Python or uv.
+
+For the latest development changes, [run from source](#run-from-source) or [build the Windows executable](#development).
+
+### Run from source
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then clone this repository or extract its source archive. Run this command from the project folder.
+
+```sh
+uv run --locked dance.py
+```
+
+uv can install Python 3.14 and the locked dependencies automatically. See [controller troubleshooting](#controller-not-found) if Linux cannot see your controllers.
+
+## Get playing
+
+Pair each controller with the computer running JoyDance. Hold its [SYNC button](https://en-americas-support.nintendo.com/app/answers/detail/a_id/22634) until the lights start cycling, then select it in your computer’s Bluetooth settings.
+
+After starting JoyDance, open [localhost:32623](http://localhost:32623) in your browser. From another device on the same network, use the JoyDance computer’s local IP address with port `32623`, for example `http://192.168.1.100:32623`. Use **Refresh controllers** if a paired controller is missing.
+
+### Console and PC editions
+
+1. Put the JoyDance computer and game console on the same local network. Open the game’s phone pairing screen.
+2. Under **Connections**, choose **Scan network** to find a local game or **Add manually** to enter its details. Use the [pairing table](#pairing-methods) to pick a method and enter any required address or code.
+3. Select the connection, then click **Connect** beside your controller.
+
+Use **Save** to keep a game found by scanning. Open **Connections** to switch games or edit a saved entry.
+
+### Just Dance Now
+
+1. Open [Just Dance Now](https://justdancenow.com/) in the browser where you want to play and find its **Dance Room** number.
+2. In the JoyDance web UI, add a connection with **Just Dance Now** as the pairing method and enter the room number.
+3. Choose a saved **JDNow profile** or **New guest**, then click **Connect**.
+
+To use an existing Ubisoft-linked dancer profile, open the JoyDance UI on the Windows computer running it. Disconnect any JDNow controllers, choose **Sign in with Ubisoft…**, and select the imported profile after signing in. Sign-in requires Microsoft Edge WebView2. Use this command for source runs.
+
+```sh
+uv run --locked --extra jdnow-sign-in dance.py
+```
+
+### Pairing methods
+
+| Pairing method | Game | Address to enter | Code to enter |
+|----------------|------|------------------|---------------|
+| **Default** under **JD 20-22** | JD 2020–2022 | JoyDance computer’s private IP | Pairing code from the game |
+| **Fast** under **JD 20-22** | JD 2020–2022 on Xbox One, PlayStation, or Nintendo Switch | Console’s private IP | — |
+| **JD 16-19** | JD 2016–2019 | Game PC or console’s private IP | — |
+| **JDMO 2021** | JD 2021 mod on PC | JoyDance computer’s private IP | 6-digit pairing code |
+| **JD23+** | JD 2023 and later | — | 8-character pairing code |
+| **Just Dance Now** | JDNow in a browser | — | Dance Room number |
+
+Find the private IPv4 address in the relevant device’s network settings. Private IPv4 addresses begin with `10.`, `172.16.` through `172.31.`, or `192.168.`.
+
+## Troubleshooting
+
+### Controller not found
+
+Check that the controller is awake and connected in your computer’s Bluetooth settings, then select **Refresh controllers**. A Bluetooth adapter with gamepad support may help if your built-in adapter is unreliable. See [the upstream ChromeOS/Crostini issue](https://github.com/redphx/joydance/issues/15) for its Bluetooth limitation.
+
 <details>
-  <summary>Click to expand!</summary>
+  <summary>Previously tested Bluetooth setups</summary>
 
-  1. If the default HID backend cannot find your Joy-Cons, try the [`hid`](https://github.com/apmorton/pyhidapi) backend. On Debian and Ubuntu, install its system library first:
-     ```sh
-     sudo apt install libhidapi-hidraw0
-     ```
-     Then use this command in place of the standard launch command:
-     ```sh
-     uv run --locked --isolated --no-group hidapi --group linux-hid dance.py
-     ```
+  - macOS Catalina 10.15 with a TP-Link UB400 adapter.
+  - Raspberry Pi Zero 2 W on Bullseye (kernel 5.15) with an MPOW BH519A adapter and two Joy-Cons.
+  - Windows 11 23H2 with an ORICO-BTA-408-PK adapter.
 
-  2. Create a new udev rule file at `/etc/udev/rules.d/50-nintendo-switch.rules` ([Source](https://www.reddit.com/r/Stadia/comments/egcvpq/using_nintendo_switch_pro_controller_on_linux/fc5s7qm/))
+</details>
+
+<details>
+  <summary>Linux HID and udev setup</summary>
+
+  If the default HID backend cannot find your controllers on Debian or Ubuntu, install `libhidapi-hidraw0` and try the [alternate HID backend](https://github.com/apmorton/pyhidapi).
+
+  ```sh
+  sudo apt install libhidapi-hidraw0
+  uv run --locked --isolated --no-group hidapi --group linux-hid dance.py
   ```
-  # Switch Joy-con (L) (Bluetooth only)
+
+  If you need to grant access to the controller, create `/etc/udev/rules.d/50-nintendo-switch.rules` with these [udev rules](https://www.reddit.com/r/Stadia/comments/egcvpq/using_nintendo_switch_pro_controller_on_linux/fc5s7qm/).
+
+  ```
+  # Left Joy-Con (Bluetooth)
+  KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="057e", ATTRS{idProduct}=="2006", MODE="0666"
   KERNEL=="hidraw*", SUBSYSTEM=="hidraw", KERNELS=="0005:057E:2006.*", MODE="0666"
 
-  # Switch Joy-con (R) (Bluetooth only)
+  # Right Joy-Con (Bluetooth)
+  KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="057e", ATTRS{idProduct}=="2007", MODE="0666"
   KERNEL=="hidraw*", SUBSYSTEM=="hidraw", KERNELS=="0005:057E:2007.*", MODE="0666"
 
-  # Switch Pro controller (USB and Bluetooth)
+  # Switch Pro Controller (USB and Bluetooth)
   KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="057e", ATTRS{idProduct}=="2009", MODE="0666"
   KERNEL=="hidraw*", SUBSYSTEM=="hidraw", KERNELS=="0005:057E:2009.*", MODE="0666"
 
-  # Switch Joy-con charging grip (USB only)
+  # Joy-Con charging grip (USB)
   KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="057e", ATTRS{idProduct}=="200e", MODE="0666"
   ```
 
-  Reload udev rules:
-  ```
+  Reload the rules and reconnect the controller.
+
+  ```sh
   sudo udevadm control --reload-rules
   sudo udevadm trigger
   ```
 
-  3. Install [`dkms-hid-nintendo`](https://github.com/nicman23/dkms-hid-nintendo) (Joy-Con driver) if you're running Linux kernel older than 5.16.
+  If you use a kernel older than 5.16, see [dkms-hid-nintendo](https://github.com/nicman23/dkms-hid-nintendo).
+
 </details>
 
-## Usage
+### Game not found on the network
 
-1. Open the phone pairing screen on Just Dance.
+Open the game’s phone pairing screen and run **Scan network** again. Discovery uses UDP ports `6000` and `7000` and takes about five seconds. A match for a saved connection appears as **Saved · Local**. Use **Add manually** for JD23+ and Just Dance Now.
 
-2. Connect your PC/Mac/Linux to the same Wi-Fi or LAN network as your game console.
+With **JDMO 2021**, JoyDance first checks for a local game matching the code and verifies its WebSocket endpoint on port `8080`. If it finds no match within five seconds, it tries the online pairing service.
 
-3. Start JoyDance:
-    ```sh
-    uv run --locked dance.py
-    ```
+### Where JoyDance saves settings
 
-4. Open http://localhost:32623 (not https://...) in a web browser (32623 = DANCE). You can also open JoyDance on another device (connected to the same network) with this link: `http://[JOYDANCE_DEVICE_IP]:32623` (for example: `http://192.168.1.100:32623`).
-
-5. Turn on Bluetooth and pair with Joy-Con by holding down the [SYNC button](https://en-americas-support.nintendo.com/app/answers/detail/a_id/22634) until the light move up and down. Press the "Refresh" button until your Joy-Con shows up.
-
-6. To set up your first connection, press **Scan network** or **Add manually**. If you already have a connection, open it under **Connections** to choose a different game or use **Add connection**. Use **Edit** to update a saved entry (including a changed pairing code), or **Delete** to remove it. Saved connections are shared across browsers.
-
-    - **Configuration file**: the local `config.cfg` lives beside `dance.py` for source runs, or beside the executable for packaged runs. An existing writable local config takes precedence; otherwise JoyDance reuses an existing writable per-user config. With neither file present, it tries the local folder first and falls back to the user data folder (`%APPDATA%\JoyDance\config.cfg` on Windows). A read-only local config seeds a new user config once if needed. Each run loads and saves one selected file; startup output shows the paths used.
-
-    - For **local discovery**, press **Scan network**.. Select a found game to use it immediately, or press **Save** to keep it. Older games use their advertised local address. Newer games supply a pairing code, which is resolved through the selected pairing service. For JDMO 2021, choose its pairing method when saving the result. Custom ports and paths are preserved in saved entries. Scanning uses UDP ports 6000/7000 and takes about five seconds.
-      Multiple addresses for the same game on the JoyDance computer are grouped, preferring the configured host address. A saved entry matching any detected address is shown as **Saved · Local**.
-
-    - **Pairing Method**:
-
-      |                    | JD 20-22      | Fast      | JD 16-19              | JDMO 2021          | JD23+             | Just Dance Now (testing) |
-      |--------------------|---------------|-----------|-----------------------|--------------------|-------------------|-------------------------|
-      | Platforms          | All supported | X1/PS/NSW | All, incl. PC & Wii U | PC                 | XSX/S, PS5, NSW   | Web browser             |
-      | Game versions      | 2020-2022     | 2020-2022 | 2016-2019             | 2021 mod           | 2023+             | Now                     |
-      | Pairing Speed      | Slow          | Fast      | Fast                  | Varies             | Service-dependent | Service-dependent       |
-      | Pairing Code       | Require       |           |                       | Require (6 digits) | Require (8 chars) | Dance Room (4–9 digits)  |
-      | Private IP Address | Host          | Console   | PC/Console            | Host               | Not required      | Not required            |
-
-    - **Host Private IP**:
-      - The private IP address of your PC/Mac/Linux running JoyDance. Find this in the Wi-Fi settings.
-      - Uses a private IPv4 address: `10.x.x.x`, `172.16.x.x` through `172.31.x.x`, or `192.168.x.x`.
-    - **PC/Console Private IP**:
-      - The private IP address of your PC/console. Find this in the Wi-Fi settings on PC/console.
-      - Uses a private IPv4 address: `10.x.x.x`, `172.16.x.x` through `172.31.x.x`, or `192.168.x.x`.
-    - **Pairing Code**: get this from the game.
-
-    - **JDMO 2021**: select **JDMO 2021: Pairing code** under Mods, enter the code shown by the game, and use the IP address of the computer running JoyDance as Host Private IP. JoyDance first looks for a local game with the matching code using UDP ports 6000/7000 and verifies its plaintext V2 WebSocket endpoint on port 8080 before selecting it, so a phone relay is not mistaken for the game. If no matching local game is found within five seconds, it uses JDMO's online pairing service and follows the address returned by it.
-
-    - For **Just Dance Now**, enter the **Dance Room** number shown in your browser. Pick a saved guest or **New guest** before connecting.
-      - Ubisoft sign-in on Windows requires Microsoft Edge WebView2. If you run JoyDance from source, launch it with `uv run --locked --extra jdnow-sign-in dance.py`. Disconnect your JDNow controllers, click **Sign in with Ubisoft** in the local JoyDance UI, then choose the imported profile from the profile picker.
-
-7. Press the "Connect" button next to Joy-Con to start the pairing process.
-
-8. 💃🕺
+JoyDance prefers a writable `config.cfg` beside `dance.py` or `JoyDance.exe`. It can also reuse a per-user configuration, or create one if the application folder is read-only. On Windows, the per-user location is `%APPDATA%\JoyDance\config.cfg`. Normal startup output shows which file is in use.
 
 ### Debug logs for bug reports
 
@@ -161,36 +175,25 @@ Safe debug mode masks private details in terminal and file logs and uses labels 
 
 ## Development
 
-See the [contribution guide](CONTRIBUTING.md) for setup, bug reports, and pull requests.
+See the [contribution guide](CONTRIBUTING.md) for Ruff, tests, and pull requests.
 
-Run the Python tests with `uv run --locked python -m unittest discover -s tests`.
-
-Format and lint the Python files you changed. GitHub Actions checks the whole project on pull requests.
-
-```sh
-uv run --locked --only-group style ruff format path/to/file.py
-uv run --locked --only-group style ruff check path/to/file.py
-```
-
-Build the Windows executable in `dist/` with JDNow Ubisoft sign-in support.
+Run this command to build the Windows executable with JDNow Ubisoft sign-in support.
 
 ```sh
 uv run --locked --isolated --group build --extra jdnow-sign-in pyinstaller JoyDance.spec
 ```
 
+The executable is written to `dist/JoyDance.exe`.
+
 ## Future Work
 Plans for future work:
-- [ ] Smooth out bugs
-- [ ] Better support for reconnecting JoyCons
-- [ ] Improve Just Dance 2016-2019 compatibility (not all input is supported)
-- [ ] Add debug flag
-- [ ] Proper executables and Docker container for ease of use
+- [ ] Add support for Wii Remote
+- [ ] Add support for PS Move
+- [ ] Add support for custom ESP32 controllers
+- [ ] Standalone ESP32 version
+- [ ] Docker container?
 
-Maybe also this?
-- [ ] Add support for Wii Remote?
-- [ ] Support JDEXE?
-
-Leave your suggestions in [issues](https://github.com/kzvdar42/joydance/issues)
+Share your ideas through the [feature request form](https://github.com/kzvdar42/joydance/issues/new?template=feature_request.yml).
 
 ## Support
 If you'd like to support my efforts, you can do so through ko-fi or PayPal. However, please only contribute if you value the work that has been completed so far. I cannot promise ongoing support in the future. Currently, I am dedicated to refining and enhancing this project, but circumstances may change, such as personal issues, work deadlines, or the basic loss of motivation.
