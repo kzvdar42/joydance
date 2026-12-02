@@ -1,0 +1,70 @@
+<!doctype html>
+<!-- Serve this file at /tests/test_keyboard_ui.html with static/ mounted at / to run the check. -->
+<html><head><script src="/js/mitt.umd.js"></script><title>Keyboard routing regression check</title></head>
+<body><script type="module">
+import { WsCommand } from '/js/consts.js';
+
+window.CONFIG = {pairing_method:'default',host_ip_addr:'192.168.1.2',console_ip_addr:'192.168.1.3',pairing_code:'123456'};
+window.VERSION = 'Keyboard regression check';
+const sent = [];
+const logs = [];
+const originalLog = console.log;
+console.log = (...args) => { logs.push(JSON.stringify(args)); originalLog(...args); };
+window.WebSocket = class {
+    static OPEN = 1;
+    static CLOSED = 3;
+    constructor() { this.readyState = 1; window.testSocket = this; }
+    send(message) { sent.push(JSON.parse(message)); }
+};
+const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+const check = (condition, message) => { if (!condition) throw new Error(message); };
+const reply = (cmd, serial, data = {}) => window.testSocket.onmessage({
+    data: JSON.stringify({cmd:'resp_' + cmd,data:{serial,...data}}),
+});
+const submit = async text => {
+    const input = document.querySelector('.search-overlay input');
+    input.value = text;
+    input.dispatchEvent(new Event('input', {bubbles:true}));
+    await settle();
+    document.querySelector('.search-overlay form').dispatchEvent(new Event('submit', {bubbles:true,cancelable:true}));
+    await settle();
+};
+
+try {
+    await import('/js/app.js');
+    await settle();
+    check(!document.querySelector('.search-overlay'), 'Keyboard needs a requesting controller');
+
+    reply(WsCommand.SHOW_SEARCH, 'second', {isPassword:true});
+    await settle();
+    check(document.querySelector('.search-overlay input').type === 'password', 'Password requests must mask the input');
+    await submit('private-test-input');
+    check(JSON.stringify(sent.at(-1)) === JSON.stringify({
+        cmd:WsCommand.SEARCH_INPUT,data:{text:'private-test-input',controller_serial:'second'},
+    }), 'The second controller must remain the target through the full browser request path');
+    check(!logs.join('\n').includes('private-test-input'), 'Keyboard text must not appear in browser logs');
+    check(document.querySelectorAll('.search-overlay button').length === 1, 'Keyboard cancellation must remain on the controllers');
+
+    reply(WsCommand.HIDE_SEARCH, 'first');
+    await settle();
+    check(document.querySelector('.search-overlay'), 'Another controller must not close this keyboard');
+
+    reply(WsCommand.SHOW_SEARCH, 'first');
+    reply(WsCommand.HIDE_SEARCH, 'second');
+    await settle();
+    check(document.querySelector('.search-overlay input')?.value === '', 'Switching controllers must clear the old text and preserve the new keyboard');
+    check(document.querySelector('.search-overlay input').type === 'text', 'Normal requests must reset password mode');
+    await submit('Another song');
+    check(sent.at(-1).data.controller_serial === 'first', 'A new keyboard request must replace the target');
+
+    reply(WsCommand.HIDE_SEARCH, 'first');
+    await settle();
+    check(!document.querySelector('.search-overlay'), 'The requesting controller must close its keyboard');
+    document.body.prepend(Object.assign(document.createElement('p'), {id:'result',textContent:'PASS: keyboard routing, password masking, privacy, and interleaved open/close events.'}));
+} catch (error) {
+    document.body.prepend(Object.assign(document.createElement('pre'), {id:'result',textContent:'FAIL: ' + error.stack}));
+    throw error;
+} finally {
+    console.log = originalLog;
+}
+</script></body></html>
