@@ -161,6 +161,8 @@ Safe debug mode masks private details in terminal and file logs and uses labels 
 
 ## Development
 
+See the [contribution guide](CONTRIBUTING.md) for setup, bug reports, and pull requests.
+
 Run the Python tests with `uv run --locked python -m unittest discover -s tests`.
 
 Format and lint the Python files you changed. GitHub Actions checks the whole project on pull requests.

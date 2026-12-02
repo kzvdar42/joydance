@@ -252,7 +252,7 @@ class App extends Component {
             <footer class="footer">
                 <a href="https://github.com/kzvdar42/joydance" target="_blank">${window.VERSION}</a>
                 <span aria-hidden="true">·</span>
-                <a href="https://github.com/kzvdar42/joydance/issues/new"
+                <a href="https://github.com/kzvdar42/joydance/issues/new/choose"
                     target="_blank" rel="noopener noreferrer">Report a bug</a>
             </footer>
         `
