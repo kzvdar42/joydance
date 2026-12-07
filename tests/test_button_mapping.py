@@ -204,7 +204,7 @@ class ButtonMappingTests(unittest.TestCase):
 
 
 class GameInputTests(unittest.IsolatedAsyncioTestCase):
-    async def test_jdnow_play_again_maps_to_y_only_for_the_main_player_on_results(self):
+    async def test_jdnow_y_switches_modes_while_browsing_and_replays_on_results(self):
         for product_id, button in (
             (JOYCON_R_PRODUCT_ID, "y"),
             (JOYCON_L_PRODUCT_ID, "left"),
@@ -216,7 +216,10 @@ class GameInputTests(unittest.IsolatedAsyncioTestCase):
                 game = JustDanceGameNow(controller, on_state_changed=AsyncMock())
                 game.is_connected = game._is_main_player = True
                 await game.on_state_changed({})
-                self.assertIsNone(press(controller, button))
+                self.assertEqual(press(controller, button), Command.JDNOW_TOGGLE_WORKOUT)
+                game._workout_mode = True
+                await game.on_state_changed({})
+                self.assertEqual(press(controller, button), Command.JDNOW_TOGGLE_WORKOUT)
                 game._phase = "results"
                 await game.on_state_changed({})
                 self.assertEqual(press(controller, button), Command.VIDEO_RESTART)

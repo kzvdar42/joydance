@@ -876,7 +876,7 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
         ]
         instance._configure_navigation(categories)
         await instance._switch_tab("playlist")
-        self.assertEqual(instance.controller.available_shortcuts, {Command.GOTO_SONGSTAB})
+        self.assertEqual(instance.controller.available_shortcuts, {Command.GOTO_SONGSTAB, Command.JDNOW_TOGGLE_WORKOUT})
         self.assertTrue(instance._playlist_picker)
         self.assertEqual(instance._category, "Mix")
         await instance._navigate(Command.DOWN)
@@ -936,6 +936,122 @@ class JDNowGameTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(instance._playlist_picker)
         self.assertFalse(instance._purchase_pending)
         instance._feedback.assert_not_awaited()
+
+    async def test_workout_navigation_uses_slots_and_quick_picks_then_restores_classic(self):
+        instance = self.navigation_game()
+        instance.is_connected = instance._is_main_player = True
+        instance._current_song = "IdB"
+        instance.api.workout_categories = AsyncMock(
+            return_value={
+                "MixOne": (("IdZ", "workoutMixes_1"), ("IdZ", "workoutMixes_2")),
+                "MixTwo": (("IdB", "workoutMixes_1"),),
+                "Quick": (("IdB", None), ("IdA", None)),
+            }
+        )
+        await instance.on_state_changed({})
+        await instance.on_message('{"func":"tabRest","tabName":"Workout","sender":"web"}')
+        # The room can echo a request to leave Workout before the screen accepts it.
+        await instance.on_message('{"func":"tabRest","tabName":"Classic","sender":"app"}')
+        self.assertFalse(instance._state["song_search_enabled"])
+        self.assertEqual(instance.controller.available_shortcuts, {Command.JDNOW_TOGGLE_WORKOUT})
+
+        async def press(command):
+            instance.controller.get_latest_command.return_value = command
+            with patch("joydance.games.jdnow.game.asyncio.sleep", side_effect=asyncio.CancelledError):
+                with self.assertRaises(asyncio.CancelledError):
+                    await instance.send_command()
+
+        await press(Command.GOTO_PLAYLISTSTAB)
+        instance.ws.send.assert_not_awaited()
+        await press(Command.RIGHT)
+        await instance.on_message('{"func":"playlistSelected","category":"MixOne","sender":"app"}')
+        await press(Command.ACCEPT)
+        await press(Command.DOWN)
+        await instance.on_message(
+            '{"func":"navRest","category":"MixOne","song":"IdZ","slot":"workoutMixes_1","sender":"web"}'
+        )
+        for command in (
+            Command.DOWN,
+            Command.RIGHT,
+            Command.RIGHT,
+            Command.DOWN,
+            Command.DOWN,
+            Command.LEFT,
+            Command.DOWN,
+            Command.BACK,
+        ):
+            await press(command)
+        self.assertFalse(instance._purchase_pending)
+        instance.api.workout_categories.assert_awaited_once()
+
+        await instance.on_message('{"func":"tabRest","tabName":"Classic","sender":"web"}')
+        self.assertTrue(instance._state["song_search_enabled"])
+        await press(Command.RIGHT)
+        self.assertEqual(
+            [json.loads(call.args[0]) for call in instance.ws.send.await_args_list],
+            [
+                {"func": "playlistSelected", "category": "MixOne"},
+                {"func": "navRest", "song": "IdZ", "category": "MixOne", "slot": "workoutMixes_1"},
+                {"func": "navRest", "song": "IdZ", "category": "MixOne", "slot": "workoutMixes_2"},
+                {"func": "navRest", "song": "IdZ", "category": "MixOne", "slot": "workoutMixes_2"},
+                {"func": "playlistSelected", "category": "MixTwo"},
+                {"func": "playlistSelected", "category": "Quick"},
+                {"func": "navRest", "song": "IdB", "category": "Quick"},
+                {"func": "navRest", "song": "IdA", "category": "Quick"},
+                {"func": "tabRest", "tabName": "playlist"},
+                {"func": "playlistSelected", "category": "MixTwo"},
+                {"func": "navRest", "song": "IdB", "category": "MixTwo", "slot": "workoutMixes_1"},
+                {"func": "tabRest", "tabName": "playlist"},
+                {"func": "tabRest", "tabName": "songlist"},
+                {"func": "navRest", "song": "IdZ", "category": ""},
+            ],
+        )
+
+    async def test_workout_mode_button_waits_for_screen_and_recovers_from_rejection(self):
+        instance = self.navigation_game()
+        instance.is_connected = instance._is_main_player = True
+
+        async def press(command):
+            instance.controller.get_latest_command.return_value = command
+            with patch("joydance.games.jdnow.game.asyncio.sleep", side_effect=asyncio.CancelledError):
+                with self.assertRaises(asyncio.CancelledError):
+                    await instance.send_command()
+
+        await press(Command.JDNOW_TOGGLE_WORKOUT)
+        await instance.on_message('{"func":"tabRest","tabName":"Workout","sender":"app"}')
+        self.assertFalse(instance._workout_mode)
+        self.assertFalse(instance._can_browse_songs)
+        await press(Command.RIGHT)
+        self.assertEqual(instance.ws.send.await_count, 3)
+        await instance.on_message('{"func":"tabRest","tabName":"playlist","sender":"web"}')
+        self.assertTrue(instance._workout_mode)
+
+        await press(Command.JDNOW_TOGGLE_WORKOUT)
+        await instance.on_message('{"func":"tabRest","tabName":"Classic","sender":"app"}')
+        self.assertTrue(instance._workout_mode)
+        instance._mode_switch_deadline = 0
+        await press(None)
+        self.assertTrue(instance._workout_mode)
+
+        await press(Command.JDNOW_TOGGLE_WORKOUT)
+        await instance.on_message('{"func":"tabRest","tabName":"Classic","sender":"app"}')
+        await instance.on_message('{"func":"tabRest","tabName":"playlist","sender":"web"}')
+        self.assertTrue(instance._can_browse_songs)
+        self.assertEqual(
+            [json.loads(call.args[0])["tabName"] for call in instance.ws.send.await_args_list],
+            [
+                "songlist",
+                "songlist",
+                "Workout",
+                "songlist",
+                "songlist",
+                "Classic",
+                "playlist",
+                "songlist",
+                "songlist",
+                "Classic",
+            ],
+        )
 
     async def test_navigation_uses_warning_rumble_only_at_list_edges(self):
         for category, song, picker, direction, busy, expected in (

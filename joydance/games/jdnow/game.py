@@ -23,6 +23,8 @@ RATINGS = ("bad", "ok", "good", "perfect", "yeah")
 DIRECTIONS = {Command.UP, Command.DOWN, Command.LEFT, Command.RIGHT}
 EMPTY_SONG_SEARCH = {"song_search_results": [], "song_search_total": None, "song_search_feedback": None}
 CONFIRMATION_SECONDS = 4
+WORKOUT_MENU_ERROR = "Could not load the Workout menu. Switch modes to try again."
+MODE_SWITCH_TIMEOUT = 3
 
 
 def integer(value, minimum, maximum):
@@ -86,6 +88,13 @@ class JustDanceGameNow(JustDanceGameAbstract):
         self._category = ""
         self._tab = None
         self._playlist_picker = False
+        self._workout_mode = False
+        self._workouts = None
+        self._workout_slot = None
+        self._workout_intro = True
+        self._pending_mode = None
+        self._mode_switch_deadline = 0.0
+        self._mode_switch_echoed = False
         self._pending_navigation = deque()
         self._pending_tabs = deque()
         self._coach = 0
@@ -125,7 +134,7 @@ class JustDanceGameNow(JustDanceGameAbstract):
         return None
 
     @property
-    def _can_browse_songs(self):
+    def _can_browse(self):
         return (
             self.is_connected
             and self._is_main_player
@@ -134,18 +143,30 @@ class JustDanceGameNow(JustDanceGameAbstract):
         )
 
     @property
+    def _can_browse_songs(self):
+        return self._can_browse and not self._workout_mode and self._pending_mode is None
+
+    @property
     def _navigation_busy(self):
         return len(self._pending_navigation) >= 32 or len(self._pending_tabs) >= 32
 
     async def on_state_changed(self, state):
         search_enabled = self._can_browse_songs
-        if search_enabled:
-            self.available_shortcuts = {Command.GOTO_SONGSTAB if self._tab == "playlist" else Command.GOTO_PLAYLISTSTAB}
+        if self._can_browse:
+            self.available_shortcuts = {Command.JDNOW_TOGGLE_WORKOUT}
+            if search_enabled:
+                self.available_shortcuts.add(
+                    Command.GOTO_SONGSTAB if self._tab == "playlist" else Command.GOTO_PLAYLISTSTAB
+                )
         elif self.is_connected and self._is_main_player and self._phase == "results":
             self.available_shortcuts = {Command.VIDEO_RESTART}
         else:
             self.available_shortcuts = set()
         self._sync_controller_shortcuts()
+        if self._workout_mode and self._workouts == {} and self._can_browse:
+            state = {**state, "additional_message": WORKOUT_MENU_ERROR}
+        elif self._state.get("additional_message") == WORKOUT_MENU_ERROR:
+            state = {"additional_message": None, **state}
         await super().on_state_changed(
             {
                 **(EMPTY_SONG_SEARCH if not search_enabled else {}),
@@ -356,13 +377,134 @@ class JustDanceGameNow(JustDanceGameAbstract):
         self._pending_tabs.append(tab)
         await self.send_message("tabRest", {"tabName": tab})
 
-    async def _send_navigation(self, song, category):
+    async def _request_mode_switch(self):
+        if self._pending_mode is not None or self._navigation_busy:
+            return
+        target = "Classic" if self._workout_mode else "Workout"
+        self._tab, self._category, self._current_song = "songlist", "", ""
+        self._playlist_picker, self._workout_slot = False, None
+        # The screen only broadcasts its return to Home if it starts on a different tab.
+        await self._send_tab("songlist")
+        # The first tab command can be consumed by the game's song-grid focus after results.
+        await self._send_tab("songlist")
+        if not self._can_browse or (target == "Workout") == self._workout_mode:
+            return
+        self._pending_mode = target
+        self._mode_switch_echoed = False
+        self._mode_switch_deadline = time.monotonic() + MODE_SWITCH_TIMEOUT
+        if not await self.send_message("tabRest", {"tabName": target}):
+            self._pending_mode = None
+        await self.on_state_changed({})
+
+    async def _on_tab_rest(self, tab, sender):
+        mode = tab if sender == "web" and tab in {"Workout", "Classic"} else None
+        if self._pending_mode is not None:
+            if sender == "app" and tab == self._pending_mode:
+                self._mode_switch_echoed = True
+            elif sender == "web" and tab == "playlist" and self._mode_switch_echoed:
+                # The app echo arrives even when the screen rejects the mode switch.
+                mode = self._pending_mode
+
+        changed = False
+        if mode is not None:
+            changed = self._pending_mode is not None
+            self._pending_mode = None
+            workout_mode = mode == "Workout"
+            if workout_mode != self._workout_mode:
+                self._workout_mode = workout_mode
+                if not self._workouts:
+                    self._workouts = None
+                if self._phase == "browsing":
+                    self._tab = None
+                    self._category = self._current_song = ""
+                    self._playlist_picker = False
+                    self._workout_slot = None
+                changed = True
+
+        if tab in {"songlist", "playlist"}:
+            if sender != "web" and tab in self._pending_tabs:
+                self._pending_tabs.remove(tab)
+            elif sender == "web" or tab != self._tab:
+                self._tab = tab
+                self._category = self._current_song = ""
+                self._playlist_picker = tab == "playlist"
+                self._workout_slot = None
+                changed = True
+        if changed:
+            await self.on_state_changed({})
+
+    async def _send_navigation(self, song, category, slot=None):
         self._current_song, self._category = song or "", category
+        self._workout_slot = slot
         self._pending_navigation.append((song, category))
         if song is None:
             await self.send_message("playlistSelected", {"category": category})
         else:
-            await self.send_message("navRest", {"song": song, "category": category})
+            data = {"song": song, "category": category}
+            if slot is not None:
+                data["slot"] = slot
+            await self.send_message("navRest", data)
+
+    async def _navigate_workout(self, command):
+        if self._navigation_busy:
+            return None
+        if command == Command.BACK:
+            if self._category:
+                self._tab, self._category, self._current_song, self._workout_slot = "playlist", "", "", None
+                await self._send_tab("playlist")
+            return None
+        if command not in DIRECTIONS and command != Command.ACCEPT:
+            return None
+
+        if self._workouts is None:
+            generation = self._generation
+            try:
+                workouts = await self.api.workout_categories()
+            except (GameConnectionError, KeyError, TypeError, ValueError, RecursionError) as error:
+                logger.debug("%s: JDN Workout catalog unavailable (%s)", self.controller.serial, type(error).__name__)
+                workouts = {}
+            if generation != self._generation or not self._workout_mode or not self._can_browse:
+                return None
+            self._workouts = {}
+            for category, choices in workouts.items():
+                available = tuple((song, slot) for song, slot in choices if song in self.catalog)
+                if available:
+                    self._workouts[category] = available
+            if self._category in self._workouts:
+                self._workout_intro = False
+            if not self._workouts:
+                await self.on_state_changed({})
+                return None
+
+        choices = self._workouts.get(self._category)
+        if not choices or command in {Command.LEFT, Command.RIGHT}:
+            categories = list(self._workouts)
+            if self._workout_intro:
+                # The screen restricts the first visit to the first two Workout mixes.
+                categories = [category for category in categories if self._workouts[category][0][1] is not None][:2]
+            if not categories:
+                return None
+            step = -1 if command in {Command.LEFT, Command.UP} else 1
+            index = categories.index(self._category) if self._category in categories else -step
+            if not 0 <= index + step < len(categories):
+                return False
+            category = categories[index + step]
+            if choices and choices[0][1] is None and self._workouts[category][0][1] is not None:
+                # Workout Home clears the screen's Quick Picks view before opening a mix.
+                await self._send_tab("playlist")
+            await self._send_navigation(None, category)
+            return True
+
+        current = (self._current_song, self._workout_slot)
+        if command == Command.ACCEPT and current in choices:
+            return None
+        step = -1 if command == Command.UP else 1
+        index = choices.index(current) if current in choices else -step
+        if not 0 <= index + step < len(choices):
+            return False
+        song, slot = choices[index + step]
+        await self._send_navigation(song, self._category, slot)
+        return True
 
     async def _navigate_playlists(self, direction):
         playlists = [key for key in self._playlist_order if self._playlists.get(key)]
@@ -490,34 +632,36 @@ class JustDanceGameNow(JustDanceGameAbstract):
             await self.on_state_changed({"is_main_player": self._is_main_player})
         elif name in {"roomClosed", "playerKicked"}:
             raise GameConnectionError("JDN closed the room or removed this controller.", should_reconnect=False)
-        elif name == "tabRest" and message.get("tabName") in {"songlist", "playlist"}:
-            if message.get("sender") != "web" and message["tabName"] in self._pending_tabs:
-                self._pending_tabs.remove(message["tabName"])
-            elif message.get("sender") == "web" or message["tabName"] != self._tab:
-                self._tab = message["tabName"]
-                self._category = self._current_song = ""
-                self._playlist_picker = self._tab == "playlist"
-                await self.on_state_changed({})
+        elif name == "tabRest" and isinstance(message.get("tabName"), str):
+            await self._on_tab_rest(message["tabName"], message.get("sender"))
         elif name == "favoritesChanged" and message.get("playerID") == self.api.profile["publicID"]:
             self._set_favorites(message["favorites"])
         elif name in {"navRest", "playlistSelected"}:
-            target = message.get("song"), message.get("category")
+            song, category = target = message.get("song"), message.get("category")
+            if (
+                name == "playlistSelected"
+                and self._workout_mode
+                and self._workouts
+                and isinstance(category, str)
+                and category in self._workouts
+            ):
+                self._workout_intro = False
             if message.get("sender") != "web" and target in self._pending_navigation:
                 # Replies to earlier moves must not undo a newer stick move or browser selection.
                 self._pending_navigation.remove(target)
             else:
                 if self._phase == "results":
                     self._phase = "browsing"
-                category = message.get("category")
                 if isinstance(category, str) and len(category) <= 128:
                     if category != self._category:
                         self._current_song = ""
                     self._category = category
                     self._tab = "playlist" if category else "songlist"
                     self._playlist_picker = False
-                song = message.get("song")
                 if isinstance(song, str) and song in self.catalog:
                     self._current_song = song
+                slot = message.get("slot")
+                self._workout_slot = slot if self._workout_mode and isinstance(slot, str) else None
                 if self._phase == "browsing":
                     await self.on_state_changed({})
         elif name == "songSelected":
@@ -867,9 +1011,16 @@ class JustDanceGameNow(JustDanceGameAbstract):
             Command.BACK,
             Command.GOTO_SONGSTAB,
             Command.GOTO_PLAYLISTSTAB,
+            Command.JDNOW_TOGGLE_WORKOUT,
             Command.VIDEO_RESTART,
         }
         while True:
+            if self._pending_mode is not None and time.monotonic() >= self._mode_switch_deadline:
+                self._pending_mode = None
+                if self._can_browse and self._workout_mode:
+                    self._tab = "playlist"
+                    await self._send_tab("playlist")
+                await self.on_state_changed({})
             command = self.controller.get_latest_command(commands_to_check=allowed)
             joystick = (
                 self.controller.get_joystick_command()
@@ -889,6 +1040,7 @@ class JustDanceGameNow(JustDanceGameAbstract):
                 and command is not None
                 and not self.should_start_accelerometer
                 and self._phase in {"browsing", "coach", "results"}
+                and (self._phase != "browsing" or self._pending_mode is None)
             ):
                 if self._phase == "coach" and command in {Command.LEFT, Command.RIGHT}:
                     coaches = integer(self.catalog[self._current_song]["coaches"], 1, 4)
@@ -905,10 +1057,20 @@ class JustDanceGameNow(JustDanceGameAbstract):
                             await self.send_message("songSelection")
                         elif command == Command.VIDEO_RESTART and self._current_song:
                             await self.send_message("selectSong", {"song": self._current_song})
-                    elif command in {Command.GOTO_SONGSTAB, Command.GOTO_PLAYLISTSTAB} and self._phase == "browsing":
+                    elif command == Command.JDNOW_TOGGLE_WORKOUT and self._phase == "browsing":
+                        await self._request_mode_switch()
+                    elif (
+                        command in {Command.GOTO_SONGSTAB, Command.GOTO_PLAYLISTSTAB}
+                        and self._phase == "browsing"
+                        and not self._workout_mode
+                    ):
                         await self._switch_tab("songlist" if self._tab == "playlist" else "playlist")
-                    elif command in DIRECTIONS and self._phase == "browsing" and self.catalog:
-                        moved = await self._navigate(command)
+                    elif self._phase == "browsing" and (self._workout_mode or (command in DIRECTIONS and self.catalog)):
+                        moved = (
+                            await self._navigate_workout(command)
+                            if self._workout_mode
+                            else await self._navigate(command)
+                        )
                         if moved:
                             stick_warned_at_edge = False
                         elif moved is False and (not from_stick or not stick_warned_at_edge):

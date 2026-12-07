@@ -15,6 +15,7 @@ APP_IDENTIFIER = "v54@3azv*FCqB6R6tnMM"
 IDENTIFIER = re.compile(r"[A-Za-z0-9_-]{16,128}")
 ASSET_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")
 PLAYER_NAME_LIMIT = 20
+WORKOUT_SLOTS = ("workoutMixes_1", "workoutMixes_2", "workoutMixes_3", "workoutMixes_4")
 logger = logging.getLogger(__name__)
 
 
@@ -215,6 +216,39 @@ class JDNowAPI:
             ):
                 raise ValueError("Invalid JDN playlist")
         return entries
+
+    async def workout_categories(self):
+        catalog = parse_json(
+            await self.request(
+                "GET", self.jdns + "getWorkoutCategories", params={"lang": "en"}, headers={"x-ss-token": APP_IDENTIFIER}
+            )
+        )
+        workouts = {}
+        for group in ("workoutMixes", "quickPicks"):
+            entries = catalog[group]
+            if not isinstance(entries, list) or len(entries) > 1000:
+                raise ValueError("Invalid JDN Workout categories")
+            for entry in entries:
+                category = entry["id"]
+                if not isinstance(category, str) or not ASSET_NAME.fullmatch(category):
+                    raise ValueError("Invalid JDN Workout category")
+                if entry.get("isShowOnlyForTvos") or entry.get("isHiddenForAll"):
+                    continue
+                if group == "workoutMixes":
+                    song = entry["seedSong"]
+                    if not isinstance(song, str) or not ASSET_NAME.fullmatch(song):
+                        raise ValueError("Invalid JDN Workout mix")
+                    workouts[category] = tuple((song, slot) for slot in WORKOUT_SLOTS)
+                else:
+                    songs = entry["songs"]
+                    if (
+                        not isinstance(songs, list)
+                        or not 0 < len(songs) <= 1000
+                        or any(not isinstance(song, str) or not ASSET_NAME.fullmatch(song) for song in songs)
+                    ):
+                        raise ValueError("Invalid JDN Quick Picks songs")
+                    workouts[category] = tuple((song, None) for song in dict.fromkeys(songs))
+        return workouts
 
     async def rename_player(self, name):
         if not valid_player_name(name):
