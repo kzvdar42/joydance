@@ -1,0 +1,54 @@
+name: Bug report
+description: Report a problem with JoyDance.
+body:
+  - type: input
+    id: joydance-version
+    attributes:
+      label: JoyDance version and launch method
+      description: The version is shown at the bottom of the JoyDance web UI. Say whether you used JoyDance.exe or ran from source. For source runs, include the commit if you know it.
+      placeholder: v1.0.0, Windows executable
+    validations:
+      required: true
+  - type: input
+    id: operating-system
+    attributes:
+      label: Operating system
+      placeholder: Windows 11 24H2, Ubuntu 26.04, or macOS 26.1
+    validations:
+      required: true
+  - type: input
+    id: game-and-pairing
+    attributes:
+      label: Just Dance edition, platform, and pairing method
+      description: Include this for pairing or gameplay issues. For Just Dance Now, include the browser. The pairing method is shown in JoyDance's connection picker.
+      placeholder: JD 2020 on PS4, Fast pairing
+  - type: input
+    id: bluetooth-controller
+    attributes:
+      label: Bluetooth controller and adapter
+      description: Include the controller model and, if relevant, the Bluetooth adapter model.
+      placeholder: Joy-Con L with built-in Bluetooth
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: List the steps from opening JoyDance to seeing the problem. Include any game screen or song that matters.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: What happened and what did you expect?
+      description: Include any error message shown in JoyDance or in the game.
+    validations:
+      required: true
+  - type: textarea
+    id: debug-log
+    attributes:
+      label: Debug log
+      description: |
+        To capture a log from source, run `uv run --locked dance.py --safe-debug --logs_filepath joydance-share.log`.
+        For Ubisoft sign-in issues from source, run `uv run --locked --extra jdnow-sign-in dance.py --safe-debug --logs_filepath joydance-share.log`.
+        For the Windows executable, run `.\JoyDance.exe --safe-debug --logs_filepath joydance-share.log`.
+        Use a new log filename for each run and review the relevant lines before posting them.
+      render: text

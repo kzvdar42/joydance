@@ -1,3 +1,5 @@
+from collections import deque
+
 from .wrappers import PythonicJoyCon
 
 
@@ -5,28 +7,28 @@ class ButtonEventJoyCon(PythonicJoyCon):
     def __init__(self, *args, track_sticks=False, **kwargs):
         super().__init__(*args, **kwargs)
 
-        self._events_buffer = []  # TODO: perhaps use a deque instead?
+        self._events_buffer = deque()
 
         self._event_handlers = {}
         self._event_track_sticks = track_sticks
 
         self._previous_stick_l_btn = 0
         self._previous_stick_r_btn = 0
-        self._previous_stick_r  = self._previous_stick_l  = (0, 0)
-        self._previous_r        = self._previous_l        = 0
-        self._previous_zr       = self._previous_zl       = 0
-        self._previous_plus     = self._previous_minus    = 0
-        self._previous_a        = self._previous_right    = 0
-        self._previous_b        = self._previous_down     = 0
-        self._previous_x        = self._previous_up       = 0
-        self._previous_y        = self._previous_left     = 0
-        self._previous_home     = self._previous_capture  = 0
-        self._previous_right_sr = self._previous_left_sr  = 0
-        self._previous_right_sl = self._previous_left_sl  = 0
+        self._previous_stick_r = self._previous_stick_l = (0, 0)
+        self._previous_r = self._previous_l = 0
+        self._previous_zr = self._previous_zl = 0
+        self._previous_plus = self._previous_minus = 0
+        self._previous_a = self._previous_right = 0
+        self._previous_b = self._previous_down = 0
+        self._previous_x = self._previous_up = 0
+        self._previous_y = self._previous_left = 0
+        self._previous_home = self._previous_capture = 0
+        self._previous_right_sr = self._previous_left_sr = 0
+        self._previous_right_sl = self._previous_left_sl = 0
 
-        if self.is_left():
+        if self.is_left() or self.is_pro():
             self.register_update_hook(self._event_tracking_update_hook_left)
-        else:
+        if not self.is_left():
             self.register_update_hook(self._event_tracking_update_hook_right)
 
     def joycon_button_event(self, button, state):  # overridable
@@ -34,7 +36,7 @@ class ButtonEventJoyCon(PythonicJoyCon):
 
     def events(self):
         while self._events_buffer:
-            yield self._events_buffer.pop(0)
+            yield self._events_buffer.popleft()
 
     @staticmethod
     def _event_tracking_update_hook_right(self):

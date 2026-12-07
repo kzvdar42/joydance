@@ -1,0 +1,15 @@
+name: Feature request
+description: Suggest a new feature or improvement for JoyDance.
+body:
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: What would you like JoyDance to do?
+    validations:
+      required: true
+  - type: textarea
+    id: use-case
+    attributes:
+      label: How would it help you?
+    validations:
+      required: true
